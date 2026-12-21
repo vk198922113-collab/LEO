@@ -26,6 +26,9 @@ input{flex:1;min-width:0}
 button{background:#00e5ff;color:#001018;font-weight:700;border:none;padding:10px 14px}
 #settings{display:none;padding:10px;border-top:1px solid #1b2240;font-size:13px;gap:8px;flex-direction:column}
 #settings.show{display:flex}
+#settings label{opacity:.8;margin-top:4px}
+#settings input[type=range]{padding:0;accent-color:#00e5ff}
+.hint{opacity:.6;font-size:12px}
 </style>
 </head>
 <body>
@@ -44,7 +47,27 @@ button{background:#00e5ff;color:#001018;font-weight:700;border:none;padding:10px
 <div id="settings">
   <label>Gemini API Key (sirf is phone mein save hogi):</label>
   <input id="apikey" type="password" placeholder="AI Studio key paste karo">
-  <label>Voice input language:</label>
+  <label>🎭 LEO ki Awaaz (Character):</label>
+  <select id="voiceChar">
+    <option value="tts:Leda">🌟 Natural — Leda (Young Woman)</option>
+    <option value="tts:Kore">🌟 Natural — Kore (Professional Woman)</option>
+    <option value="tts:Aoede">🌟 Natural — Aoede (Soft Woman)</option>
+    <option value="tts:Despina">🌟 Natural — Despina (Calm Woman)</option>
+    <option value="tts:Charon">🌟 Natural — Charon (Deep Professional Man)</option>
+    <option value="tts:Puck">🌟 Natural — Puck (Bright Upbeat Man)</option>
+    <option value="tts:Iapetus">🌟 Natural — Iapetus (Clear Man)</option>
+    <option value="tts:Orus">🌟 Natural — Orus (Firm Man)</option>
+    <option value="phone:auto">📱 Phone Voice — Auto (Offline, basic)</option>
+  </select>
+  <label>📱 Phone Fallback Voice (offline ke liye):</label>
+  <select id="phoneVoice"><option value="">Auto (best available)</option></select>
+  <label>⚡ Speed: <span id="rateVal">1</span></label>
+  <input type="range" id="rate" min="0.6" max="1.4" step="0.05">
+  <label>🎚 Pitch: <span id="pitchVal">1.05</span></label>
+  <input type="range" id="pitch" min="0.6" max="1.6" step="0.05">
+  <button onclick="testVoice()" style="background:#7b2ff7;color:#fff">🔊 Awaaz Test Karo</button>
+  <p class="hint">🌟 Natural voices ke liye internet + API key chahiye. Fail hone par LEO khud phone voice par switch kar legi. Tip: Phone voice behtar karne ke liye Play Store se "Google Text-to-Speech" app install karo.</p>
+  <label>🎤 Voice input language:</label>
   <select id="lang">
     <option value="en-IN">English / Hinglish</option>
     <option value="hi-IN">Hindi</option>
@@ -54,7 +77,9 @@ button{background:#00e5ff;color:#001018;font-weight:700;border:none;padding:10px
 
 <script>
 const $ = id => document.getElementById(id);
-const MODELS = ['gemini-3.5-flash-lite'];
+const MODELS = ['gemini-3.5-flash-lite', 'gemini-flash-latest', 'gemini-2.0-flash'];
+const TTS_MODELS = ['gemini-2.5-flash-preview-tts', 'gemini-2.5-pro-preview-tts'];
+const MALE_TTS = ['Charon', 'Puck', 'Iapetus', 'Orus'];
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const WAKE_RE = /((hey|hi|hay|he|ok)\s+)?(\bleo\b|\blio\b|\bleon\b|\bliyo\b|लियो)/i;
 const APPS = {
@@ -75,6 +100,7 @@ let history = store.get('history', []);
 let memory = store.get('memory', []);
 let rec = null, running = false, speaking = false, awake = false, busy = false;
 let idleTimer = null, pending = null;
+let audioCtx = null, geminiSource = null;
 
 function setStatus(t) { $('status').textContent = t; }
 
@@ -102,35 +128,138 @@ function resetIdle() {
   }, 60000);
 }
 
+function currentVoiceName() {
+  const c = store.get('voiceChar', 'tts:Leda');
+  return c.startsWith('tts:') ? c.slice(4) : null;
+}
+
+function isMalePersona() {
+  const vn = currentVoiceName();
+  if (vn) return MALE_TTS.includes(vn);
+  return /male|man\b|arun|rishi/i.test(store.get('phoneVoice', '') || '');
+}
+
 function pickVoice(code) {
   const list = speechSynthesis.getVoices().filter(v => v.lang.toLowerCase().startsWith(code));
-  return list.find(v => /female|woman|neerja|google/i.test(v.name)) || list[0] || null;
+  const male = isMalePersona();
+  const re = male ? /male|man\b|arun|rishi|kunal/i : /female|woman|neerja|kalpana|swara|lekha|asha|google/i;
+  return list.find(v => re.test(v.name)) || list[0] || null;
+}
+
+function getCtx() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  return audioCtx;
+}
+
+function stopGeminiAudio() {
+  try { geminiSource && geminiSource.stop(); } catch (e) {}
+  geminiSource = null;
+}
+
+function playPcm(b64, mime) {
+  return new Promise((resolve, reject) => {
+    try {
+      const bin = atob(b64);
+      const len = bin.length;
+      const bytes = new Uint8Array(len);
+      for (let i = 0; i < len; i++) bytes[i] = bin.charCodeAt(i);
+      const m = (mime || '').match(/rate=(\d+)/);
+      const rate = m ? parseInt(m[1]) : 24000;
+      const ctx = getCtx();
+      const buf = ctx.createBuffer(1, Math.floor(len / 2), rate);
+      const ch = buf.getChannelData(0);
+      const dv = new DataView(bytes.buffer);
+      for (let i = 0; i < len / 2; i++) ch[i] = dv.getInt16(i * 2, true) / 32768;
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.connect(ctx.destination);
+      geminiSource = src;
+      src.onended = () => { geminiSource = null; resolve(); };
+      src.start();
+    } catch (e) { reject(e); }
+  });
+}
+
+async function speakGemini(text, voiceName) {
+  const key = store.get('key', '');
+  const male = MALE_TTS.includes(voiceName);
+  const style = male
+    ? 'a deep, calm and confident professional Indian man, speaking warmly with natural emotion'
+    : 'a warm, youthful, confident professional Indian woman, speaking naturally with gentle emotion';
+  const prompt = `Speak as ${style}, at a natural conversational pace. Say: ${text}`;
+  let lastErr = null;
+  for (const model of TTS_MODELS) {
+    try {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: {
+            responseModalities: ['AUDIO'],
+            speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voiceName } } }
+          }
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error?.message || 'HTTP ' + res.status);
+      const part = (data.candidates?.[0]?.content?.parts || []).find(p => p.inlineData);
+      const b64 = part?.inlineData?.data;
+      if (!b64) throw new Error('no audio');
+      await playPcm(b64, part.inlineData.mimeType);
+      return;
+    } catch (e) { lastErr = e; }
+  }
+  throw lastErr || new Error('TTS fail');
+}
+
+function speakBrowser(text, after) {
+  const clean = text.replace(/[*_#`>]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!clean || !('speechSynthesis' in window)) { if (after) after(); return; }
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(clean);
+  const hindi = /[\u0900-\u097F]/.test(clean);
+  u.lang = hindi ? 'hi-IN' : 'en-IN';
+  const chosen = store.get('phoneVoice', '');
+  if (chosen) {
+    const v = speechSynthesis.getVoices().find(x => x.name === chosen);
+    if (v) u.voice = v;
+  }
+  if (!u.voice) {
+    const v = pickVoice(hindi ? 'hi' : 'en');
+    if (v) u.voice = v;
+  }
+  u.rate = parseFloat(store.get('rate', 1));
+  u.pitch = parseFloat(store.get('pitch', 1.05));
+  const done = () => { if (after) after(); };
+  u.onend = done;
+  u.onerror = done;
+  speechSynthesis.speak(u);
 }
 
 function speak(text, after) {
   const clean = text.replace(/[*_#`>]/g, ' ').replace(/\s+/g, ' ').trim();
-  if (!clean || !('speechSynthesis' in window)) { if (after) after(); return; }
+  if (!clean) { if (after) after(); return; }
   speaking = true;
   clearTimeout(idleTimer);
   setOrb('speaking');
   try { rec && rec.stop(); } catch (e) {}
   speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(clean);
-  const hindi = /[\u0900-\u097F]/.test(clean);
-  u.lang = hindi ? 'hi-IN' : 'en-IN';
-  const v = pickVoice(hindi ? 'hi' : 'en');
-  if (v) u.voice = v;
-  u.rate = 1;
-  u.pitch = 1.1;
+  stopGeminiAudio();
   const done = () => {
     speaking = false;
     setOrb(running ? 'listening' : 'idle');
     if (running) { resetIdle(); setTimeout(startRec, 400); }
     if (after) after();
   };
-  u.onend = done;
-  u.onerror = done;
-  speechSynthesis.speak(u);
+  const vn = currentVoiceName();
+  const key = store.get('key', '');
+  if (vn && key && clean.length <= 700) {
+    speakGemini(clean, vn).then(done).catch(() => speakBrowser(clean, done));
+  } else {
+    speakBrowser(clean, done);
+  }
 }
 
 function reply(text) {
@@ -207,7 +336,7 @@ async function processCommand(raw) {
 }
 
 async function handleLocal(t, raw) {
-  if (/^(stop|chup|ruk ja|ruko|wait)\b/.test(t)) { speechSynthesis.cancel(); return 'Ji Boss.'; }
+  if (/^(stop|chup|ruk ja|ruko|wait)\b/.test(t)) { speechSynthesis.cancel(); stopGeminiAudio(); return 'Ji Boss.'; }
 
   if (/(go offline|offline ho ja|offline ja)/.test(t)) {
     stopLeo();
@@ -279,8 +408,12 @@ async function handleLocal(t, raw) {
 }
 
 function systemPrompt() {
+  const male = isMalePersona();
+  const persona = male
+    ? 'You are a confident, intelligent, caring 20-year-old Indian professional man. Use masculine forms in Hindi (main karta hoon, batata hoon).'
+    : 'You are a confident, intelligent, caring 20-year-old Indian professional woman. Use feminine forms in Hindi (main karti hoon, batati hoon).';
   return `You are LEO, a personal AI assistant for one owner whom you call "Boss".
-You are a confident, intelligent, caring 20-year-old Indian professional woman. Use feminine forms in Hindi (main karti hoon, batati hoon).
+${persona}
 Reply in the same language the user used: Hindi (Devanagari) for Hindi, natural Hinglish for Hinglish, English for English.
 Your replies are spoken aloud: keep them short (2-4 sentences) unless the user asks for detail. No markdown, no emojis, no bullet lists.
 Adapt tone to the situation: caring when the user is sad or stressed, witty when casual, serious and direct when something is risky.
@@ -343,6 +476,7 @@ async function toggleLeo() {
   running = true;
   setOrb('listening');
   setStatus('Standby — "Hey Leo" bolo');
+  getCtx();
   try { await navigator.wakeLock?.request('screen'); } catch (e) {}
   startRec();
 }
@@ -361,24 +495,52 @@ function stopLeo() {
   clearTimeout(idleTimer);
   try { rec && rec.stop(); } catch (e) {}
   speechSynthesis.cancel();
+  stopGeminiAudio();
   setOrb('idle');
   setStatus('Offline');
 }
 
 function toggleSettings() { $('settings').classList.toggle('show'); }
 
+function testVoice() {
+  saveSettings();
+  speak('Hello Boss, main LEO hoon. Ye meri nayi awaaz hai. Kaisi lag rahi hai?');
+}
+
 function saveSettings() {
   store.set('key', $('apikey').value.trim());
   store.set('lang', $('lang').value);
+  store.set('voiceChar', $('voiceChar').value);
+  store.set('phoneVoice', $('phoneVoice').value);
+  store.set('rate', parseFloat($('rate').value));
+  store.set('pitch', parseFloat($('pitch').value));
   if (rec) rec.lang = $('lang').value;
   setStatus('Settings save ho gayi, Boss.');
 }
 
+function loadVoices() {
+  const sel = $('phoneVoice');
+  const current = store.get('phoneVoice', '');
+  const vs = speechSynthesis.getVoices();
+  sel.innerHTML = '<option value="">Auto (best available)</option>' +
+    vs.map(v => `<option value="${v.name}">${v.name} (${v.lang})</option>`).join('');
+  sel.value = current;
+}
+
+$('rate').oninput = e => $('rateVal').textContent = e.target.value;
+$('pitch').oninput = e => $('pitchVal').textContent = e.target.value;
+
 $('apikey').value = store.get('key', '');
 $('lang').value = store.get('lang', 'en-IN');
+$('voiceChar').value = store.get('voiceChar', 'tts:Leda');
+$('rate').value = store.get('rate', 1);
+$('pitch').value = store.get('pitch', 1.05);
+$('rateVal').textContent = store.get('rate', 1);
+$('pitchVal').textContent = store.get('pitch', 1.05);
+if ('speechSynthesis' in window) { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
 if (!SR) setStatus('Voice ke liye Chrome browser use kijiye.');
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-addMsg('leo', 'LEO ready hai, Boss. Start karke "Hey Leo" bolo.');
+addMsg('leo', 'LEO ready hai, Boss. Start karke "Hey Leo" bolo. Settings mein meri nayi awaaz try karo!');
 </script>
 </body>
 </html>
