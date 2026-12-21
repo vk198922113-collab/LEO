@@ -10,6 +10,7 @@
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%}
 body{background:#050914;color:#cfefff;font-family:system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+#boot{background:#5b1010;color:#ffd0d0;padding:8px;text-align:center;font-size:13px}
 header{text-align:center;padding:14px 0 6px;letter-spacing:8px;color:#00e5ff;font-weight:700;font-size:18px}
 header span{font-size:10px;opacity:.5;letter-spacing:2px}
 #orb{width:150px;height:150px;margin:8px auto;border-radius:50%;border:2px solid #00e5ff;background:radial-gradient(circle,#00e5ff44,#7b2ff733 60%,#050914 72%);display:flex;align-items:center;justify-content:center;text-align:center;font-size:13px;cursor:pointer;transition:all .3s;user-select:none}
@@ -33,7 +34,8 @@ button{background:#00e5ff;color:#001018;font-weight:700;border:none;padding:10px
 </style>
 </head>
 <body>
-<header>L E O <span>v2.2</span></header>
+<div id="boot">LEO boot ho raha hai, Boss... (agar ye line ruk gayi to file adhoori hai)</div>
+<header>L E O <span>v2.3</span></header>
 <div id="orb" onclick="toggleLeo()">TAP TO START</div>
 <div id="status">Offline</div>
 <div id="chat"></div>
@@ -46,30 +48,29 @@ button{background:#00e5ff;color:#001018;font-weight:700;border:none;padding:10px
   <button onclick="talkOnce()" style="background:#7b2ff7;color:#fff">🎤 Bolo</button>
 </div>
 <div id="settings">
-  <label>Gemini API Key (sirf is phone mein save hogi):</label>
+  <label>Gemini API Key (sirf is device mein save hoti hai):</label>
   <input id="apikey" type="password" placeholder="AI Studio key paste karo">
-  <label>🎭 LEO ki Awaaz (Character):</label>
+  <label>🎭 Awaaz (Character):</label>
   <select id="voiceChar">
-    <option value="tts:Leda">🌟 Natural — Leda (Young Woman)</option>
-    <option value="tts:Kore">🌟 Natural — Kore (Professional Woman)</option>
-    <option value="tts:Aoede">🌟 Natural — Aoede (Soft Woman)</option>
-    <option value="tts:Despina">🌟 Natural — Despina (Calm Woman)</option>
-    <option value="tts:Charon">🌟 Natural — Charon (Deep Professional Man)</option>
-    <option value="tts:Puck">🌟 Natural — Puck (Bright Upbeat Man)</option>
-    <option value="tts:Iapetus">🌟 Natural — Iapetus (Clear Man)</option>
-    <option value="tts:Orus">🌟 Natural — Orus (Firm Man)</option>
-    <option value="phone:auto">📱 Phone Voice — Auto (Offline, basic)</option>
+    <option value="tts:Leda">🌟 Natural - Leda (Young Woman)</option>
+    <option value="tts:Kore">🌟 Natural - Kore (Professional Woman)</option>
+    <option value="tts:Aoede">🌟 Natural - Aoede (Soft Woman)</option>
+    <option value="tts:Despina">🌟 Natural - Despina (Calm Woman)</option>
+    <option value="tts:Charon">🌟 Natural - Charon (Deep Man)</option>
+    <option value="tts:Puck">🌟 Natural - Puck (Bright Man)</option>
+    <option value="tts:Iapetus">🌟 Natural - Iapetus (Clear Man)</option>
+    <option value="tts:Orus">🌟 Natural - Orus (Firm Man)</option>
+    <option value="phone:auto">📱 Phone Voice (basic, offline)</option>
   </select>
   <label>🔊 Voice Engine Mode:</label>
   <select id="voiceMode">
-    <option value="auto">⚡ Auto — Natural pehle, zaroorat par phone voice</option>
-    <option value="natural">🌟 Natural only — jitna time lage, wait karegi</option>
-    <option value="fast">🚀 Fast — hamesha phone voice, turant bolti hai</option>
+    <option value="auto">⚡ Auto (recommended)</option>
+    <option value="natural">🌟 Natural only (wait karegi)</option>
+    <option value="fast">🚀 Fast (hamesha phone voice)</option>
   </select>
   <button onclick="voiceCheck()" style="background:#1b2240;color:#cfefff">🔍 Voice System Check</button>
   <button onclick="testVoice()" style="background:#7b2ff7;color:#fff">🔊 Awaaz Test Karo</button>
-  <p class="hint">Agar awaaz robotic lage: (1) "Voice System Check" dabao — LEO batayegi kaunse voice models available hain. (2) Phone ki voice behtar karne ke liye Play Store se "Google Speech Services" app update karo, phir Phone Settings → Text-to-speech output → Google engine select karke hi-quality Hindi/English voices download karo.</p>
-  <label>📱 Phone Fallback Voice (offline ke liye):</label>
+  <label>📱 Phone Fallback Voice:</label>
   <select id="phoneVoice"><option value="">Auto (best available)</option></select>
   <label>⚡ Speed: <span id="rateVal">1</span></label>
   <input type="range" id="rate" min="0.6" max="1.4" step="0.05">
@@ -81,121 +82,510 @@ button{background:#00e5ff;color:#001018;font-weight:700;border:none;padding:10px
     <option value="hi-IN">Hindi</option>
   </select>
   <button onclick="saveSettings()">Save</button>
+  <p class="hint">Robotic awaaz ka fix: Play Store se "Google Speech Services" update karo, phir Phone Settings mein Text-to-speech engine "Google" select karke hi-quality voice download karo. Natural voice check karne ke liye "Voice System Check" chalao.</p>
 </div>
 
 <script>
-const APP_VERSION = 'v2.2';
-const $ = id => document.getElementById(id);
-const MODELS = ['gemini-3.5-flash-lite', 'gemini-flash-latest', 'gemini-2.0-flash'];
-const TTS_FALLBACKS = ['gemini-2.5-flash-preview-tts', 'gemini-2.5-pro-preview-tts'];
-const MALE_TTS = ['Charon', 'Puck', 'Iapetus', 'Orus'];
-const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-const WAKE_RE = /((hey|hi|hay|he|ok)\s+)?(\bleo\b|\blio\b|\bleon\b|\bliyo\b|लियो)/i;
-const APPS = {
-  youtube: 'https://m.youtube.com',
-  instagram: 'https://www.instagram.com',
-  whatsapp: 'https://web.whatsapp.com',
-  maps: 'https://maps.google.com',
-  spotify: 'https://open.spotify.com',
-  gmail: 'https://mail.google.com'
+window.onerror=function(m,s,l){var b=document.getElementById('boot');if(b){b.style.display='block';b.textContent='JS ERROR near line '+l+': '+m+' -- ye message Boss ko bhejo';}};
+</script>
+
+<script>
+const APP_VERSION='v2.3';
+const $=id=>document.getElementById(id);
+const MODELS=['gemini-3.5-flash-lite','gemini-flash-latest','gemini-2.0-flash'];
+const TTS_FALLBACKS=['gemini-2.5-flash-preview-tts','gemini-2.5-pro-preview-tts'];
+const MALE_TTS=['Charon','Puck','Iapetus','Orus'];
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const WAKE_RE=/((hey|hi|hay|he|ok)\s+)?(\bleo\b|\blio\b|\bleon\b|\bliyo\b|\u0932\u093F\u092F\u094B)/i;
+const APPS={youtube:'https://m.youtube.com',instagram:'https://www.instagram.com',whatsapp:'https://web.whatsapp.com',maps:'https://maps.google.com',spotify:'https://open.spotify.com',gmail:'https://mail.google.com'};
+const store={
+  get(k,d){try{const v=localStorage.getItem('leo_'+k);return v===null?d:JSON.parse(v);}catch(e){return d;}},
+  set(k,v){localStorage.setItem('leo_'+k,JSON.stringify(v));}
 };
+let chatHistory=store.get('history',[]);
+let memory=store.get('memory',[]);
+let rec=null,running=false,speaking=false,awake=false,busy=false;
+let idleTimer=null,pending=null;
+let audioCtx=null,geminiSource=null;
+let speakSession=0;
 
-const store = {
-  get(k, d) { try { const v = localStorage.getItem('leo_' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
-  set(k, v) { localStorage.setItem('leo_' + k, JSON.stringify(v)); }
-};
-
-let history = store.get('history', []);
-let memory = store.get('memory', []);
-let rec = null, running = false, speaking = false, awake = false, busy = false;
-let idleTimer = null, pending = null;
-let audioCtx = null, geminiSource = null;
-let speakSession = 0;
-
-function setStatus(t) { $('status').textContent = t; }
-
-function setOrb(state) {
-  const o = $('orb');
-  o.className = state;
-  const labels = { idle: 'TAP TO START', listening: 'LISTENING', speaking: 'SPEAKING', thinking: 'THINKING' };
-  o.textContent = labels[state] || 'TAP TO START';
+function setStatus(t){$('status').textContent=t;}
+function setOrb(state){
+  const o=$('orb');
+  o.className=state;
+  const labels={idle:'TAP TO START',listening:'LISTENING',speaking:'SPEAKING',thinking:'THINKING'};
+  o.textContent=labels[state]||'TAP TO START';
 }
-
-function addMsg(role, text) {
-  const d = document.createElement('div');
-  d.className = 'm ' + (role === 'user' ? 'u' : 'l');
-  d.textContent = text;
+function addMsg(role,text){
+  const d=document.createElement('div');
+  d.className='m '+(role==='user'?'u':'l');
+  d.textContent=text;
   $('chat').appendChild(d);
-  $('chat').scrollTop = 1e9;
+  $('chat').scrollTop=1e9;
 }
-
-function resetIdle() {
+function ttsCancel(){try{speechSynthesis.cancel();}catch(e){}}
+function resetIdle(){
   clearTimeout(idleTimer);
-  if (!awake) return;
-  idleTimer = setTimeout(() => {
-    awake = false;
-    setStatus('Standby — "Hey Leo" bolo');
-  }, 60000);
+  if(!awake)return;
+  idleTimer=setTimeout(function(){awake=false;setStatus('Standby - "Hey Leo" bolo');},60000);
 }
-
-function currentVoiceName() {
-  const c = store.get('voiceChar', 'tts:Leda');
-  return c.startsWith('tts:') ? c.slice(4) : null;
+function currentVoiceName(){
+  const c=store.get('voiceChar','tts:Leda');
+  return c.indexOf('tts:')===0?c.slice(4):null;
 }
-
-function isMalePersona() {
-  const vn = currentVoiceName();
-  if (vn) return MALE_TTS.includes(vn);
-  return /male|man\b|arun|rishi/i.test(store.get('phoneVoice', '') || '');
+function isMalePersona(){
+  const vn=currentVoiceName();
+  if(vn)return MALE_TTS.indexOf(vn)>=0;
+  return /male|man\b|arun|rishi/i.test(store.get('phoneVoice','')||'');
 }
-
-function pickVoice(code) {
-  const list = speechSynthesis.getVoices().filter(v => v.lang.toLowerCase().startsWith(code));
-  const male = isMalePersona();
-  const re = male ? /male|man\b|arun|rishi|kunal/i : /female|woman|neerja|kalpana|swara|lekha|asha|google/i;
-  return list.find(v => re.test(v.name)) || list.find(v => /google/i.test(v.name)) || list[0] || null;
+function pickVoice(code){
+  const list=speechSynthesis.getVoices().filter(function(v){return v.lang.toLowerCase().indexOf(code)===0;});
+  const male=isMalePersona();
+  const re=male?/male|man\b|arun|rishi|kunal/i:/female|woman|neerja|kalpana|swara|lekha|asha|google/i;
+  return list.find(function(v){return re.test(v.name);})||list.find(function(v){return /google/i.test(v.name);})||list[0]||null;
 }
-
-function getCtx() {
-  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-  if (audioCtx.state === 'suspended') audioCtx.resume();
+function getCtx(){
+  if(!audioCtx)audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+  if(audioCtx.state==='suspended')audioCtx.resume();
   return audioCtx;
 }
-
-function stopGeminiAudio() {
-  try { geminiSource && geminiSource.stop(); } catch (e) {}
-  geminiSource = null;
+function stopGeminiAudio(){
+  try{if(geminiSource)geminiSource.stop();}catch(e){}
+  geminiSource=null;
 }
-
-function playPcm(b64, mime) {
-  return new Promise((resolve, reject) => {
-    try {
-      const bin = atob(b64);
-      const len = bin.length;
-      const bytes = new Uint8Array(len);
-      for (let i = 0; i < len; i++) bytes[i] = bin.charCodeAt(i);
-      const m = (mime || '').match(/rate=(\d+)/);
-      const rate = m ? parseInt(m[1]) : 24000;
-      const ctx = getCtx();
-      const buf = ctx.createBuffer(1, Math.floor(len / 2), rate);
-      const ch = buf.getChannelData(0);
-      const dv = new DataView(bytes.buffer);
-      for (let i = 0; i < len / 2; i++) ch[i] = dv.getInt16(i * 2, true) / 32768;
-      const src = ctx.createBufferSource();
-      src.buffer = buf;
+function playPcm(b64,mime){
+  return new Promise(function(resolve,reject){
+    try{
+      const bin=atob(b64);
+      const len=bin.length;
+      const bytes=new Uint8Array(len);
+      for(let i=0;i<len;i++)bytes[i]=bin.charCodeAt(i);
+      const m=(mime||'').match(/rate=(\d+)/);
+      const rate=m?parseInt(m[1],10):24000;
+      const ctx=getCtx();
+      const buf=ctx.createBuffer(1,Math.floor(len/2),rate);
+      const ch=buf.getChannelData(0);
+      const dv=new DataView(bytes.buffer);
+      for(let i=0;i<len/2;i++)ch[i]=dv.getInt16(i*2,true)/32768;
+      const src=ctx.createBufferSource();
+      src.buffer=buf;
       src.connect(ctx.destination);
-      geminiSource = src;
-      src.onended = () => { geminiSource = null; resolve(); };
+      geminiSource=src;
+      src.onended=function(){geminiSource=null;resolve();};
       src.start();
-    } catch (e) { reject(e); }
+    }catch(e){reject(e);}
   });
 }
-
-async function fetchTTSModels(key) {
-  const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', {
-    headers: { 'x-goog-api-key': key }
+async function fetchTTSModels(key){
+  const res=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200',{headers:{'x-goog-api-key':key}});
+  const data=await res.json();
+  if(!res.ok)throw new Error(data.error&&data.error.message?data.error.message:'HTTP '+res.status);
+  return (data.models||[])
+    .filter(function(m){return (m.supportedGenerationMethods||[]).indexOf('generateContent')>=0&&/tts/i.test(m.name);})
+    .map(function(m){return m.name.replace(/^models\//,'');});
+}
+async function getTTSModel(key){
+  const cached=store.get('ttsModel','');
+  const t=store.get('ttsModelTime',0);
+  if(cached&&Date.now()-t<3600000)return cached;
+  const names=await fetchTTSModels(key);
+  if(!names.length)throw new Error('is API key par koi TTS model available nahi hai');
+  const pick=names.find(function(n){return n.indexOf('flash')>=0;})||names[0];
+  store.set('ttsModel',pick);
+  store.set('ttsModelTime',Date.now());
+  return pick;
+}
+async function synthGemini(text,voiceName){
+  const key=store.get('key','');
+  const male=MALE_TTS.indexOf(voiceName)>=0;
+  const style=male?'a calm, confident professional Indian man, warm and natural':'a warm, youthful, confident professional Indian woman, natural and expressive';
+  const prompt='Speak as '+style+', conversational pace: '+text;
+  const attempt=async function(model){
+    const res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','x-goog-api-key':key},
+      body:JSON.stringify({
+        contents:[{parts:[{text:prompt}]}],
+        generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:voiceName}}}}
+      })
+    });
+    const data=await res.json();
+    if(!res.ok)throw new Error(data.error&&data.error.message?data.error.message:'HTTP '+res.status);
+    const parts=(data.candidates&&data.candidates[0]&&data.candidates[0].content&&data.candidates[0].content.parts)||[];
+    const part=parts.find(function(p){return p.inlineData;});
+    const b64=part&&part.inlineData&&part.inlineData.data;
+    if(!b64)throw new Error('no audio in response');
+    return {b64:b64,mime:part.inlineData.mimeType};
+  };
+  let firstErr=null;
+  try{
+    const model=await getTTSModel(key);
+    return await attempt(model);
+  }catch(e){
+    firstErr=e;
+    store.set('ttsModel','');
+    store.set('ttsModelTime',0);
+  }
+  for(const model of TTS_FALLBACKS){
+    try{return await attempt(model);}catch(e){}
+  }
+  throw firstErr||new Error('TTS fail');
+}
+function speakBrowser(text,after){
+  const clean=String(text||'').replace(/[*_#`>]/g,' ').replace(/\s+/g,' ').trim();
+  if(!clean||!('speechSynthesis' in window)){if(after)after();return;}
+  ttsCancel();
+  const u=new SpeechSynthesisUtterance(clean);
+  const hindi=/[\u0900-\u097F]/.test(clean);
+  u.lang=hindi?'hi-IN':'en-IN';
+  const chosen=store.get('phoneVoice','');
+  if(chosen){
+    const v=speechSynthesis.getVoices().find(function(x){return x.name===chosen;});
+    if(v)u.voice=v;
+  }
+  if(!u.voice){
+    const v=pickVoice(hindi?'hi':'en');
+    if(v)u.voice=v;
+  }
+  u.rate=parseFloat(store.get('rate',1));
+  u.pitch=parseFloat(store.get('pitch',1.05));
+  u.onend=function(){if(after)after();};
+  u.onerror=function(){if(after)after();};
+  speechSynthesis.speak(u);
+}
+function speak(text,after){
+  const clean=String(text||'').replace(/[*_#`>]/g,' ').replace(/\s+/g,' ').trim();
+  if(!clean){if(after)after();return;}
+  speakSession++;
+  const mySession=speakSession;
+  speaking=true;
+  clearTimeout(idleTimer);
+  setOrb('speaking');
+  try{if(rec)rec.stop();}catch(e){}
+  ttsCancel();
+  stopGeminiAudio();
+  const done=function(){
+    if(mySession!==speakSession)return;
+    speaking=false;
+    setOrb(running?'listening':'idle');
+    if(running){resetIdle();setTimeout(startRec,400);}
+    if(after)after();
+  };
+  const mode=store.get('voiceMode','auto');
+  const vn=currentVoiceName();
+  const key=store.get('key','');
+  const limit=mode==='natural'?700:450;
+  const useTTS=mode!=='fast'&&vn&&key&&clean.length<=limit;
+  if(!useTTS)return speakBrowser(clean,done);
+  setStatus('Natural awaaz taiyaar kar rahi hoon...');
+  let finished=false,fellBack=false;
+  const fallback=function(reason){
+    if(finished||fellBack||mySession!==speakSession)return;
+    fellBack=true;
+    setStatus('Natural voice nahi bani ('+reason+') - phone voice');
+    speakBrowser(clean,done);
+  };
+  let timer=null;
+  if(mode==='auto')timer=setTimeout(function(){fallback('slow');},6000);
+  synthGemini(clean,vn).then(function(audio){
+    if(finished||fellBack||mySession!==speakSession)return;
+    finished=true;
+    if(timer)clearTimeout(timer);
+    playPcm(audio.b64,audio.mime).then(done).catch(function(){
+      ttsCancel();
+      speakBrowser(clean,done);
+    });
+  }).catch(function(err){
+    if(finished||fellBack||mySession!==speakSession)return;
+    finished=true;
+    if(timer)clearTimeout(timer);
+    fallback(String(err&&err.message||'error').slice(0,40));
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error?.message || 'HTTP ' + res.status);
-  return (data.models || [])
-    .filter(m => 
+}
+function reply(text){addMsg('leo',text);speak(text);}
+function setupRec(){
+  rec=new SR();
+  rec.lang=store.get('lang','en-IN');
+  rec.continuous=true;
+  rec.interimResults=false;
+  rec.onresult=function(e){
+    for(let i=e.resultIndex;i<e.results.length;i++){
+      if(e.results[i].isFinal)onHeard(e.results[i][0].transcript.trim());
+    }
+  };
+  rec.onend=function(){if(running&&!speaking)setTimeout(startRec,400);};
+  rec.onerror=function(e){
+    if(e.error==='not-allowed'||e.error==='service-not-allowed'){
+      running=false;
+      setOrb('idle');
+      setStatus('Boss, mic permission allow kijiye.');
+    }
+  };
+}
+function startRec(){
+  if(!running||speaking||!rec)return;
+  try{rec.start();}catch(e){}
+}
+function onHeard(said){
+  if(!said)return;
+  if(!awake){
+    if(!WAKE_RE.test(said))return;
+    awake=true;
+    const rest=said.replace(WAKE_RE,'').replace(/^[\s,.:!-]+/,'').trim();
+    resetIdle();
+    if(rest.length>1){processCommand(rest);return;}
+    addMsg('leo','Yes, Boss?');
+    speak('Yes, Boss?');
+    return;
+  }
+  resetIdle();
+  const cmd=said.replace(WAKE_RE,'').trim();
+  if(/^(that'?s all|thats all|standby|so ja|so jao)\b/i.test(cmd)){
+    awake=false;
+    reply('Theek hai Boss. Standby mode mein hoon.');
+    return;
+  }
+  if(cmd)processCommand(cmd);
+}
+async function processCommand(raw){
+  if(busy)return;
+  busy=true;
+  try{
+    addMsg('user',raw);
+    const t=String(raw||'').toLowerCase().trim();
+    if(pending){
+      const p=pending;
+      pending=null;
+      if(/^(haan|ha|yes|confirm|kar do|karo|ok)\b/i.test(t)){reply(p.run());return;}
+      if(/^(nahi|no|cancel|mat)\b/i.test(t)){reply('Theek hai Boss, cancel kar diya.');return;}
+    }
+    const local=await handleLocal(t,raw);
+    if(local!==null&&local!==undefined){reply(local);return;}
+    setOrb('thinking');
+    setStatus('Soch rahi hoon, Boss...');
+    const ai=await askGemini(raw);
+    reply(ai);
+  }finally{
+    busy=false;
+  }
+}
+async function handleLocal(t,raw){
+  if(/^(stop|chup|ruk ja|ruko|wait)\b/.test(t)){
+    speakSession++;
+    ttsCancel();
+    stopGeminiAudio();
+    return 'Ji Boss.';
+  }
+  if(/(go offline|offline ho ja|offline ja)/.test(t)){
+    stopLeo();
+    return 'Theek hai Boss, main offline ja rahi hoon. Start button se wapas bulaiye.';
+  }
+  if(/(kitne baje|time kya|time batao|samay kya|\u0915\u093F\u0924\u0928\u0947 \u092C\u091C\u0947)/.test(t)){
+    return 'Abhi '+new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})+' hue hain, Boss.';
+  }
+  if(/(date kya|aaj ki date|tareekh kya)/.test(t)){
+    return 'Aaj '+new Date().toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+' hai, Boss.';
+  }
+  if(/(battery (kitni|kitna|level|status)|kitni battery|meri battery)/.test(t)){
+    if(!navigator.getBattery)return 'Boss, is browser mein battery ki jaankari available nahi hai.';
+    const b=await navigator.getBattery();
+    return 'Battery '+Math.round(b.level*100)+' percent hai, Boss'+(b.charging?', aur charging ho rahi hai':'')+'.';
+  }
+  let m=raw.match(/^(yaad rakho|remember|note kar lo|note karo)[,:]?\s*(.+)$/i);
+  if(m){
+    memory.push(m[2].trim());
+    memory=memory.slice(-50);
+    store.set('memory',memory);
+    return 'Noted, Boss. Yeh yaad rakh liya.';
+  }
+  if(/^(bhool jao|forget)\b/i.test(t)){
+    pending={run:function(){memory=[];store.set('memory',memory);return 'Done, Boss. Saari memory clear kar di.';}};
+    return 'Boss, saari personal memory delete karun? Haan ya nahi bolo.';
+  }
+  m=t.match(/(call|phone)\s*(karo|kar do|kar)?\s*(\+?[\d\s]{8,})/);
+  if(m){
+    const num=m[3].replace(/\s/g,'');
+    pending={run:function(){location.href='tel:'+num;return 'Call shuru kar rahi hoon, Boss.';}};
+    return 'Boss, '+num+' par call karun? Haan ya nahi bolo.';
+  }
+  m=t.match(/whatsapp.*?(\d{10,})/);
+  if(m){
+    const num=m[1].length===10?'91'+m[1]:m[1];
+    pending={run:function(){window.open('https://wa.me/'+num,'_blank');return 'WhatsApp khol rahi hoon, Boss. Message aap khud bhejna.';}};
+    return 'Boss, '+m[1]+' ka WhatsApp chat khol doon? Haan ya nahi bolo.';
+  }
+  if(/(open|kholo|khol do|chalu karo)/.test(t)){
+    const app=Object.keys(APPS).find(function(k){return t.indexOf(k)>=0;});
+    if(app){
+      window.open(APPS[app],'_blank');
+      return app+' khol rahi hoon, Boss.';
+    }
+  }
+  m=t.match(/^(play|chalao|chala do|gaana chalao)\s+(.+)/);
+  if(m){
+    window.open('https://www.youtube.com/results?search_query='+encodeURIComponent(m[2]),'_blank');
+    return m[2]+' ke liye YouTube khol rahi hoon, Boss.';
+  }
+  m=t.match(/^(navigate|raasta|route|le chalo|directions)\s+(?:to\s+)?(.+)/);
+  if(m){
+    window.open('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(m[2]),'_blank');
+    return m[2]+' ka raasta khol rahi hoon, Boss.';
+  }
+  return null;
+}
+function systemPrompt(){
+  const male=isMalePersona();
+  const persona=male
+    ?'a confident, intelligent, caring 20-year-old Indian professional man (masculine Hindi: karta hoon, batata hoon)'
+    :'a confident, intelligent, caring 20-year-old Indian professional woman (feminine Hindi: karti hoon, batati hoon)';
+  return 'You are LEO, a personal AI assistant for one owner whom you call "Boss". '
+    +'You are '+persona+'. '
+    +'Reply in the same language the user used: Hindi (Devanagari) for Hindi, natural Hinglish for Hinglish, English for English. '
+    +'Your replies are spoken aloud: keep them short (2-4 sentences) unless detail is requested. No markdown, no emojis, no bullet lists. '
+    +'Adapt tone: caring when the user is sad, witty when casual, serious and direct when something is risky. '
+    +'Never blindly agree. If the user is making a mistake, politely say so and suggest a better option. '
+    +'Never claim a device action succeeded unless the app confirmed it. In this version you cannot control flashlight, brightness or volume; say so honestly. '
+    +'Never pretend to be human. Never reveal passwords, OTPs or API keys. '
+    +"Owner's saved memory: "+(memory.length?memory.join('; '):'none');
+}
+async function callModel(model,key){
+  const res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',{
+    method:'POST',
+    headers:{'Content-Type':'application/json','x-goog-api-key':key},
+    body:JSON.stringify({
+      systemInstruction:{parts:[{text:systemPrompt()}]},
+      contents:chatHistory,
+      generationConfig:{temperature:0.8,maxOutputTokens:1024}
+    })
+  });
+  const data=await res.json();
+  if(!res.ok)throw new Error(data.error&&data.error.message?data.error.message:'HTTP '+res.status);
+  const parts=(data.candidates&&data.candidates[0]&&data.candidates[0].content&&data.candidates[0].content.parts)||[];
+  const out=parts.map(function(p){return p.text||'';}).join('').trim();
+  if(!out)throw new Error('khaali jawab aaya');
+  return out;
+}
+async function askGemini(text){
+  const key=store.get('key','');
+  if(!key)return 'Boss, pehle Settings mein Gemini API key save kijiye. Tab tak main basic commands hi chala sakti hoon.';
+  chatHistory.push({role:'user',parts:[{text:text}]});
+  chatHistory=chatHistory.slice(-12);
+  while(chatHistory.length&&chatHistory[0].role!=='user')chatHistory.shift();
+  let lastErr=null;
+  for(const model of MODELS){
+    try{
+      const out=await callModel(model,key);
+      chatHistory.push({role:'model',parts:[{text:out}]});
+      store.set('history',chatHistory);
+      return out;
+    }catch(e){lastErr=e;}
+  }
+  chatHistory.pop();
+  return 'Boss, abhi AI se connect nahi ho paa raha. Internet ya API key check kijiye. Error: '+(lastErr&&lastErr.message?lastErr.message:'unknown');
+}
+function sendText(){
+  const i=$('txt');
+  const v=i.value.trim();
+  if(!v)return;
+  i.value='';
+  processCommand(v);
+}
+async function toggleLeo(){
+  if(running){stopLeo();return;}
+  if(!SR){setStatus('Boss, ye browser voice support nahi karta. Chrome use kijiye.');return;}
+  if(!rec)setupRec();
+  running=true;
+  setOrb('listening');
+  setStatus('Standby - "Hey Leo" bolo');
+  getCtx();
+  try{if(navigator.wakeLock)await navigator.wakeLock.request('screen');}catch(e){}
+  startRec();
+}
+function talkOnce(){
+  if(!running)toggleLeo();
+  awake=true;
+  resetIdle();
+  reply('Yes, Boss?');
+}
+function stopLeo(){
+  running=false;awake=false;speaking=false;
+  speakSession++;
+  clearTimeout(idleTimer);
+  try{if(rec)rec.stop();}catch(e){}
+  ttsCancel();
+  stopGeminiAudio();
+  setOrb('idle');
+  setStatus('Offline');
+}
+function toggleSettings(){$('settings').classList.toggle('show');}
+async function voiceCheck(){
+  saveSettings();
+  const key=store.get('key','');
+  if(!key){addMsg('leo','Boss, pehle API key save karo, phir check karungi.');return;}
+  addMsg('leo','Voice system check kar rahi hoon, Boss...');
+  try{
+    const names=await fetchTTSModels(key);
+    if(names.length){
+      store.set('ttsModel',names.find(function(n){return n.indexOf('flash')>=0;})||names[0]);
+      store.set('ttsModelTime',Date.now());
+      addMsg('leo','Natural voice READY hai, Boss! Ye models mile: '+names.join(', ')+'. Ab "Awaaz Test Karo" dabao.');
+    }else{
+      addMsg('leo','Boss, is API key par koi natural TTS model nahi mila. Main phone voice use karungi. Play Store se "Google Speech Services" update karke hi-quality voice download karo.');
+    }
+  }catch(e){
+    addMsg('leo','Check fail hua: '+(e&&e.message?e.message:'unknown'));
+  }
+}
+async function testVoice(){
+  saveSettings();
+  getCtx();
+  const vn=currentVoiceName()||'Leda';
+  const line='Hello Boss, main LEO hoon. Ye meri awaaz hai. Kaisi lag rahi hai?';
+  try{
+    const audio=await synthGemini(line,vn);
+    setStatus('Natural voice chal rahi hai...');
+    await playPcm(audio.b64,audio.mime);
+    setStatus('Natural voice theek hai');
+  }catch(e){
+    addMsg('leo','Natural voice fail: '+(e&&e.message?e.message:'unknown'));
+    speakBrowser(line);
+    setStatus('Phone voice se bola.');
+  }
+}
+function saveSettings(){
+  store.set('key',$('apikey').value.trim());
+  store.set('lang',$('lang').value);
+  store.set('voiceChar',$('voiceChar').value);
+  store.set('voiceMode',$('voiceMode').value);
+  store.set('phoneVoice',$('phoneVoice').value);
+  store.set('rate',parseFloat($('rate').value));
+  store.set('pitch',parseFloat($('pitch').value));
+  if(rec)rec.lang=$('lang').value;
+  setStatus('Settings save ho gayi, Boss.');
+}
+function loadVoices(){
+  const sel=$('phoneVoice');
+  const current=store.get('phoneVoice','');
+  const vs=speechSynthesis.getVoices();
+  sel.innerHTML='<option value="">Auto (best available)</option>'+vs.map(function(v){return '<option value="'+v.name+'">'+v.name+' ('+v.lang+')</option>';}).join('');
+  sel.value=current;
+}
+$('rate').oninput=function(e){$('rateVal').textContent=e.target.value;};
+$('pitch').oninput=function(e){$('pitchVal').textContent=e.target.value;};
+$('apikey').value=store.get('key','');
+$('lang').value=store.get('lang','en-IN');
+$('voiceChar').value=store.get('voiceChar','tts:Leda');
+$('voiceMode').value=store.get('voiceMode','auto');
+$('rate').value=store.get('rate',1);
+$('pitch').value=store.get('pitch',1.05);
+$('rateVal').textContent=store.get('rate',1);
+$('pitchVal').textContent=store.get('pitch',1.05);
+if('speechSynthesis' in window){loadVoices();speechSynthesis.onvoiceschanged=loadVoices;}
+if(!SR){setStatus('Voice ke liye Chrome browser use kijiye.');}
+else{setStatus('Ready, Boss. Orb tap karo ya "Hey Leo" bolo.');}
+if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(function(){});}
+addMsg('leo','LEO '+APP_VERSION+' live hai, Boss! Sab systems online. "Hey Leo" bolo ya Settings mein "Voice System Check" chalao.');
+document.getElementById('boot').style.display='none';
+</script>
+</body>
+</html>
