@@ -59,6 +59,12 @@ button{background:#00e5ff;color:#001018;font-weight:700;border:none;padding:10px
     <option value="tts:Orus">🌟 Natural — Orus (Firm Man)</option>
     <option value="phone:auto">📱 Phone Voice — Auto (Offline, basic)</option>
   </select>
+  <label>🔊 Voice Engine Mode:</label>
+  <select id="voiceMode">
+    <option value="auto">⚡ Auto — Natural, 5 sec mein nahi bani toh turant phone voice (recommended)</option>
+    <option value="natural">🌟 Natural only — jitna time lage, wait karegi</option>
+    <option value="fast">🚀 Fast — hamesha phone voice, turant bolti hai</option>
+  </select>
   <label>📱 Phone Fallback Voice (offline ke liye):</label>
   <select id="phoneVoice"><option value="">Auto (best available)</option></select>
   <label>⚡ Speed: <span id="rateVal">1</span></label>
@@ -66,7 +72,7 @@ button{background:#00e5ff;color:#001018;font-weight:700;border:none;padding:10px
   <label>🎚 Pitch: <span id="pitchVal">1.05</span></label>
   <input type="range" id="pitch" min="0.6" max="1.6" step="0.05">
   <button onclick="testVoice()" style="background:#7b2ff7;color:#fff">🔊 Awaaz Test Karo</button>
-  <p class="hint">🌟 Natural voices ke liye internet + API key chahiye. Fail hone par LEO khud phone voice par switch kar legi. Tip: Phone voice behtar karne ke liye Play Store se "Google Text-to-Speech" app install karo.</p>
+  <p class="hint">⚡ Auto mode best hai: text turant dikhta hai, natural voice 5 sec mein ready ho toh woh sunayi degi, warna phone voice se turant bolegi. Slow internet par "Fast" mode choose karo. Tip: Phone voice behtar karne ke liye Play Store se "Google Speech Services" update karo.</p>
   <label>🎤 Voice input language:</label>
   <select id="lang">
     <option value="en-IN">English / Hinglish</option>
@@ -101,6 +107,7 @@ let memory = store.get('memory', []);
 let rec = null, running = false, speaking = false, awake = false, busy = false;
 let idleTimer = null, pending = null;
 let audioCtx = null, geminiSource = null;
+let speakSession = 0;
 
 function setStatus(t) { $('status').textContent = t; }
 
@@ -181,13 +188,13 @@ function playPcm(b64, mime) {
   });
 }
 
-async function speakGemini(text, voiceName) {
+async function synthGemini(text, voiceName) {
   const key = store.get('key', '');
   const male = MALE_TTS.includes(voiceName);
   const style = male
-    ? 'a deep, calm and confident professional Indian man, speaking warmly with natural emotion'
-    : 'a warm, youthful, confident professional Indian woman, speaking naturally with gentle emotion';
-  const prompt = `Speak as ${style}, at a natural conversational pace. Say: ${text}`;
+    ? 'a calm, confident professional Indian man, warm and natural'
+    : 'a warm, youthful, confident professional Indian woman, natural and expressive';
+  const prompt = `Speak as ${style}, conversational pace: ${text}`;
   let lastErr = null;
   for (const model of TTS_MODELS) {
     try {
@@ -204,343 +211,3 @@ async function speakGemini(text, voiceName) {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error?.message || 'HTTP ' + res.status);
-      const part = (data.candidates?.[0]?.content?.parts || []).find(p => p.inlineData);
-      const b64 = part?.inlineData?.data;
-      if (!b64) throw new Error('no audio');
-      await playPcm(b64, part.inlineData.mimeType);
-      return;
-    } catch (e) { lastErr = e; }
-  }
-  throw lastErr || new Error('TTS fail');
-}
-
-function speakBrowser(text, after) {
-  const clean = text.replace(/[*_#`>]/g, ' ').replace(/\s+/g, ' ').trim();
-  if (!clean || !('speechSynthesis' in window)) { if (after) after(); return; }
-  speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(clean);
-  const hindi = /[\u0900-\u097F]/.test(clean);
-  u.lang = hindi ? 'hi-IN' : 'en-IN';
-  const chosen = store.get('phoneVoice', '');
-  if (chosen) {
-    const v = speechSynthesis.getVoices().find(x => x.name === chosen);
-    if (v) u.voice = v;
-  }
-  if (!u.voice) {
-    const v = pickVoice(hindi ? 'hi' : 'en');
-    if (v) u.voice = v;
-  }
-  u.rate = parseFloat(store.get('rate', 1));
-  u.pitch = parseFloat(store.get('pitch', 1.05));
-  const done = () => { if (after) after(); };
-  u.onend = done;
-  u.onerror = done;
-  speechSynthesis.speak(u);
-}
-
-function speak(text, after) {
-  const clean = text.replace(/[*_#`>]/g, ' ').replace(/\s+/g, ' ').trim();
-  if (!clean) { if (after) after(); return; }
-  speaking = true;
-  clearTimeout(idleTimer);
-  setOrb('speaking');
-  try { rec && rec.stop(); } catch (e) {}
-  speechSynthesis.cancel();
-  stopGeminiAudio();
-  const done = () => {
-    speaking = false;
-    setOrb(running ? 'listening' : 'idle');
-    if (running) { resetIdle(); setTimeout(startRec, 400); }
-    if (after) after();
-  };
-  const vn = currentVoiceName();
-  const key = store.get('key', '');
-  if (vn && key && clean.length <= 700) {
-    speakGemini(clean, vn).then(done).catch(() => speakBrowser(clean, done));
-  } else {
-    speakBrowser(clean, done);
-  }
-}
-
-function reply(text) {
-  addMsg('leo', text);
-  speak(text);
-}
-
-function setupRec() {
-  rec = new SR();
-  rec.lang = store.get('lang', 'en-IN');
-  rec.continuous = true;
-  rec.interimResults = false;
-  rec.onresult = e => {
-    for (let i = e.resultIndex; i < e.results.length; i++) {
-      if (e.results[i].isFinal) onHeard(e.results[i][0].transcript.trim());
-    }
-  };
-  rec.onend = () => { if (running && !speaking) setTimeout(startRec, 400); };
-  rec.onerror = e => {
-    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
-      running = false;
-      setOrb('idle');
-      setStatus('Boss, mic permission allow kijiye.');
-    }
-  };
-}
-
-function startRec() {
-  if (!running || speaking || !rec) return;
-  try { rec.start(); } catch (e) {}
-}
-
-function onHeard(said) {
-  if (!said) return;
-  if (!awake) {
-    if (!WAKE_RE.test(said)) return;
-    awake = true;
-    const rest = said.replace(WAKE_RE, '').replace(/^[\s,.:!-]+/, '').trim();
-    resetIdle();
-    if (rest.length > 1) return processCommand(rest);
-    addMsg('leo', 'Yes, Boss?');
-    return speak('Yes, Boss?');
-  }
-  resetIdle();
-  const cmd = said.replace(WAKE_RE, '').trim();
-  if (/^(that'?s all|thats all|standby|so ja|so jao)\b/i.test(cmd)) {
-    awake = false;
-    return reply('Theek hai Boss. Standby mode mein hoon.');
-  }
-  if (cmd) processCommand(cmd);
-}
-
-async function processCommand(raw) {
-  if (busy) return;
-  busy = true;
-  try {
-    addMsg('user', raw);
-    const t = raw.toLowerCase().trim();
-    if (pending) {
-      const p = pending;
-      pending = null;
-      if (/^(haan|ha|yes|confirm|kar do|karo|ok)\b/i.test(t)) return reply(p.run());
-      if (/^(nahi|no|cancel|mat)\b/i.test(t)) return reply('Theek hai Boss, cancel kar diya.');
-    }
-    const local = await handleLocal(t, raw);
-    if (local !== null) return reply(local);
-    setOrb('thinking');
-    setStatus('Soch rahi hoon, Boss...');
-    const ai = await askGemini(raw);
-    reply(ai);
-  } finally {
-    busy = false;
-  }
-}
-
-async function handleLocal(t, raw) {
-  if (/^(stop|chup|ruk ja|ruko|wait)\b/.test(t)) { speechSynthesis.cancel(); stopGeminiAudio(); return 'Ji Boss.'; }
-
-  if (/(go offline|offline ho ja|offline ja)/.test(t)) {
-    stopLeo();
-    return 'Theek hai Boss, main offline ja rahi hoon. Start button se wapas bulaiye.';
-  }
-
-  if (/(kitne baje|time kya|time batao|samay kya|कितने बजे)/.test(t)) {
-    return 'Abhi ' + new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) + ' hue hain, Boss.';
-  }
-
-  if (/(date kya|aaj ki date|tareekh kya|aaj kya hai)/.test(t)) {
-    return 'Aaj ' + new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + ' hai, Boss.';
-  }
-
-  if (/(battery (kitni|kitna|level|status)|kitni battery|meri battery)/.test(t)) {
-    if (!navigator.getBattery) return 'Boss, is browser mein battery ki jaankari available nahi hai.';
-    const b = await navigator.getBattery();
-    return `Battery ${Math.round(b.level * 100)} percent hai, Boss${b.charging ? ', aur charging ho rahi hai' : ''}.`;
-  }
-
-  let m = raw.match(/^(yaad rakho|remember|note kar lo|note karo)[,:]?\s*(.+)$/i);
-  if (m) {
-    memory.push(m[2].trim());
-    memory = memory.slice(-50);
-    store.set('memory', memory);
-    return 'Noted, Boss. Yeh yaad rakh liya.';
-  }
-
-  if (/^(bhool jao|forget)\b/i.test(t)) {
-    pending = { run: () => { memory = []; store.set('memory', memory); return 'Done, Boss. Saari memory clear kar di.'; } };
-    return 'Boss, saari personal memory delete karun? Haan ya nahi bolo.';
-  }
-
-  m = t.match(/(call|phone)\s*(karo|kar do|kar)?\s*(\+?[\d\s]{8,})/);
-  if (m) {
-    const num = m[3].replace(/\s/g, '');
-    pending = { run: () => { location.href = 'tel:' + num; return 'Call shuru kar rahi hoon, Boss.'; } };
-    return `Boss, ${num} par call karun? Haan ya nahi bolo.`;
-  }
-
-  m = t.match(/whatsapp.*?(\d{10,})/);
-  if (m) {
-    const num = m[1].length === 10 ? '91' + m[1] : m[1];
-    pending = { run: () => { window.open('https://wa.me/' + num, '_blank'); return 'WhatsApp khol rahi hoon, Boss. Message aap khud bhejna.'; } };
-    return `Boss, ${m[1]} ka WhatsApp chat khol doon? Haan ya nahi bolo.`;
-  }
-
-  if (/(open|kholo|khol do|chalu karo)/.test(t)) {
-    const app = Object.keys(APPS).find(k => t.includes(k));
-    if (app) {
-      window.open(APPS[app], '_blank');
-      return `${app} khol rahi hoon, Boss.`;
-    }
-  }
-
-  m = t.match(/^(play|chalao|chala do|gaana chalao)\s+(.+)/);
-  if (m) {
-    window.open('https://www.youtube.com/results?search_query=' + encodeURIComponent(m[2]), '_blank');
-    return `${m[2]} ke liye YouTube khol rahi hoon, Boss.`;
-  }
-
-  m = t.match(/^(navigate|raasta|route|le chalo|directions)\s+(?:to\s+)?(.+)/);
-  if (m) {
-    window.open('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(m[2]), '_blank');
-    return `${m[2]} ka raasta khol rahi hoon, Boss.`;
-  }
-
-  return null;
-}
-
-function systemPrompt() {
-  const male = isMalePersona();
-  const persona = male
-    ? 'You are a confident, intelligent, caring 20-year-old Indian professional man. Use masculine forms in Hindi (main karta hoon, batata hoon).'
-    : 'You are a confident, intelligent, caring 20-year-old Indian professional woman. Use feminine forms in Hindi (main karti hoon, batati hoon).';
-  return `You are LEO, a personal AI assistant for one owner whom you call "Boss".
-${persona}
-Reply in the same language the user used: Hindi (Devanagari) for Hindi, natural Hinglish for Hinglish, English for English.
-Your replies are spoken aloud: keep them short (2-4 sentences) unless the user asks for detail. No markdown, no emojis, no bullet lists.
-Adapt tone to the situation: caring when the user is sad or stressed, witty when casual, serious and direct when something is risky.
-Never blindly agree. If the user is making a mistake or a bad decision, politely say so and suggest a better option.
-Never claim you did a device action unless the app confirmed it. In this version you cannot control flashlight, brightness or volume; say so honestly if asked.
-Never pretend to be human. Never ask for or reveal passwords, OTPs or API keys.
-Owner's saved memory: ${memory.length ? memory.join('; ') : 'none'}`;
-}
-
-async function callModel(model, key) {
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: systemPrompt() }] },
-      contents: history,
-      generationConfig: { temperature: 0.8, maxOutputTokens: 1024 }
-    })
-  });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error?.message || 'HTTP ' + res.status);
-  const out = (data.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('').trim();
-  if (!out) throw new Error('khaali jawab aaya');
-  return out;
-}
-
-async function askGemini(text) {
-  const key = store.get('key', '');
-  if (!key) return 'Boss, pehle Settings mein Gemini API key save kijiye. Tab tak main basic commands hi chala sakti hoon.';
-  history.push({ role: 'user', parts: [{ text }] });
-  history = history.slice(-12);
-  while (history.length && history[0].role !== 'user') history.shift();
-  let lastErr = null;
-  for (const model of MODELS) {
-    try {
-      const out = await callModel(model, key);
-      history.push({ role: 'model', parts: [{ text: out }] });
-      store.set('history', history);
-      return out;
-    } catch (e) {
-      lastErr = e;
-    }
-  }
-  history.pop();
-  return 'Boss, abhi AI se connect nahi ho paa raha. Internet ya API key check kijiye. Error: ' + lastErr.message;
-}
-
-function sendText() {
-  const i = $('txt');
-  const v = i.value.trim();
-  if (!v) return;
-  i.value = '';
-  processCommand(v);
-}
-
-async function toggleLeo() {
-  if (running) return stopLeo();
-  if (!SR) { setStatus('Boss, ye browser voice support nahi karta. Chrome use kijiye.'); return; }
-  if (!rec) setupRec();
-  running = true;
-  setOrb('listening');
-  setStatus('Standby — "Hey Leo" bolo');
-  getCtx();
-  try { await navigator.wakeLock?.request('screen'); } catch (e) {}
-  startRec();
-}
-
-function talkOnce() {
-  if (!running) toggleLeo();
-  awake = true;
-  resetIdle();
-  reply('Yes, Boss?');
-}
-
-function stopLeo() {
-  running = false;
-  awake = false;
-  speaking = false;
-  clearTimeout(idleTimer);
-  try { rec && rec.stop(); } catch (e) {}
-  speechSynthesis.cancel();
-  stopGeminiAudio();
-  setOrb('idle');
-  setStatus('Offline');
-}
-
-function toggleSettings() { $('settings').classList.toggle('show'); }
-
-function testVoice() {
-  saveSettings();
-  speak('Hello Boss, main LEO hoon. Ye meri nayi awaaz hai. Kaisi lag rahi hai?');
-}
-
-function saveSettings() {
-  store.set('key', $('apikey').value.trim());
-  store.set('lang', $('lang').value);
-  store.set('voiceChar', $('voiceChar').value);
-  store.set('phoneVoice', $('phoneVoice').value);
-  store.set('rate', parseFloat($('rate').value));
-  store.set('pitch', parseFloat($('pitch').value));
-  if (rec) rec.lang = $('lang').value;
-  setStatus('Settings save ho gayi, Boss.');
-}
-
-function loadVoices() {
-  const sel = $('phoneVoice');
-  const current = store.get('phoneVoice', '');
-  const vs = speechSynthesis.getVoices();
-  sel.innerHTML = '<option value="">Auto (best available)</option>' +
-    vs.map(v => `<option value="${v.name}">${v.name} (${v.lang})</option>`).join('');
-  sel.value = current;
-}
-
-$('rate').oninput = e => $('rateVal').textContent = e.target.value;
-$('pitch').oninput = e => $('pitchVal').textContent = e.target.value;
-
-$('apikey').value = store.get('key', '');
-$('lang').value = store.get('lang', 'en-IN');
-$('voiceChar').value = store.get('voiceChar', 'tts:Leda');
-$('rate').value = store.get('rate', 1);
-$('pitch').value = store.get('pitch', 1.05);
-$('rateVal').textContent = store.get('rate', 1);
-$('pitchVal').textContent = store.get('pitch', 1.05);
-if ('speechSynthesis' in window) { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
-if (!SR) setStatus('Voice ke liye Chrome browser use kijiye.');
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-addMsg('leo', 'LEO ready hai, Boss. Start karke "Hey Leo" bolo. Settings mein meri nayi awaaz try karo!');
-</script>
-</body>
-</html>
