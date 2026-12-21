@@ -2,212 +2,595 @@
 <html lang="hi">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#050914">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#05070d">
 <link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
 <title>LEO</title>
 <style>
-*{box-sizing:border-box;margin:0;padding:0}
-html,body{height:100%}
-body{background:#050914;color:#cfefff;font-family:system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
-header{text-align:center;padding:14px 0 6px;letter-spacing:8px;color:#00e5ff;font-weight:700;font-size:18px}
-#orb{width:150px;height:150px;margin:8px auto;border-radius:50%;border:2px solid #00e5ff;background:radial-gradient(circle,#00e5ff44,#7b2ff733 60%,#050914 72%);display:flex;align-items:center;justify-content:center;text-align:center;font-size:13px;cursor:pointer;transition:all .3s;user-select:none}
-#orb.listening{box-shadow:0 0 28px #00e5ff}
-#orb.speaking{box-shadow:0 0 50px #7b2ff7;animation:pulse 1s infinite}
-@keyframes pulse{50%{transform:scale(1.06)}}
-#status{text-align:center;font-size:13px;opacity:.75;min-height:20px;padding:2px}
-#chat{flex:1;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:8px}
-.m{max-width:85%;padding:10px 12px;border-radius:12px;font-size:15px;line-height:1.4;white-space:pre-wrap;word-wrap:break-word}
-.u{align-self:flex-end;background:#12324a}
-.l{align-self:flex-start;background:#141a33;border:1px solid #2a2f55}
-.row{display:flex;gap:8px;padding:8px}
-input,select,button{font-size:15px;border-radius:10px;border:1px solid #2a2f55;background:#0c1224;color:#cfefff;padding:10px}
-input{flex:1;min-width:0}
-button{background:#00e5ff;color:#001018;font-weight:700;border:none;padding:10px 14px}
-#settings{display:none;padding:10px;border-top:1px solid #1b2240;font-size:13px;gap:8px;flex-direction:column}
-#settings.show{display:flex}
-#settings label{opacity:.8;margin-top:4px}
-#settings input[type=range]{padding:0;accent-color:#00e5ff}
-.hint{opacity:.6;font-size:12px}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:#05070d;color:#d8f6ff;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+.hidden{display:none!important}
+#app{height:100%;display:flex;flex-direction:column;max-width:600px;margin:auto}
+header{display:flex;align-items:center;justify-content:space-between;padding:14px 18px}
+.logo{letter-spacing:8px;font-weight:700;font-size:20px;color:#5ff3ff;text-shadow:0 0 12px #00e5ff}
+.iconbtn{background:none;border:1px solid #1d3b4a;color:#9fe9ff;border-radius:10px;padding:8px 12px;font-size:16px}
+#status{font-size:11px;letter-spacing:3px;color:#5c8fa3;text-align:center}
+#ver{font-size:10px;color:#3f7085;text-align:center;margin-top:4px;letter-spacing:1px}
+.orbwrap{display:flex;justify-content:center;padding:30px 0 10px}
+#orb{width:140px;height:140px;border-radius:50%;position:relative;cursor:pointer;background:radial-gradient(circle,#bffaff 0%,#00d9ff 18%,#0a5f8a 45%,#061a2a 70%);box-shadow:0 0 30px #00cfff88,inset 0 0 30px #00141f;transition:filter .4s}
+#orb.male{background:radial-gradient(circle,#fff3d6 0%,#ffb547 18%,#8a4a0a 45%,#2a1406 70%);box-shadow:0 0 30px #ffa50088,inset 0 0 30px #1f0e00}
+#orb::before,#orb::after{content:"";position:absolute;inset:-14px;border-radius:50%;border:2px solid #00e5ff55;border-top-color:#00e5ff;animation:spin 6s linear infinite}
+#orb::after{inset:-26px;border-color:#7b5cff33;border-bottom-color:#a58bff;animation-duration:10s;animation-direction:reverse}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pulse{50%{transform:scale(1.07)}}
+#orb.off{filter:grayscale(1) brightness(.5)}
+#orb.standby{filter:brightness(.75)}
+#orb.listening{animation:pulse 1.2s ease-in-out infinite}
+#orb.thinking{filter:hue-rotate(60deg)}
+#orb.thinking::before{animation-duration:1s}
+#orb.speaking{animation:pulse .5s ease-in-out infinite;filter:brightness(1.2)}
+#hint{text-align:center;font-size:13px;color:#7fbfd3;min-height:20px;margin:22px 10px 6px}
+.toggle{display:flex;align-items:center;justify-content:center;gap:10px;font-size:13px;color:#9fd8e8;padding:4px}
+.sw{position:relative;display:inline-block;width:44px;height:24px}
+.sw input{display:none}
+.sl{position:absolute;inset:0;background:#1d3b4a;border-radius:24px;transition:.3s}
+.sl::before{content:"";position:absolute;width:18px;height:18px;left:3px;top:3px;background:#9fbfcc;border-radius:50%;transition:.3s}
+.sw input:checked+.sl{background:#00bcd4}
+.sw input:checked+.sl::before{transform:translateX(20px);background:#fff}
+#chat{flex:1;overflow-y:auto;padding:8px 14px;display:flex;flex-direction:column;gap:8px}
+.msg{max-width:85%;padding:9px 13px;border-radius:14px;font-size:14.5px;line-height:1.45;white-space:pre-wrap;word-wrap:break-word}
+.user{align-self:flex-end;background:#0e3a4f;border-bottom-right-radius:4px}
+.leo{align-self:flex-start;background:#0b1622;border:1px solid #13394b;border-bottom-left-radius:4px}
+.sys{align-self:center;font-size:12px;color:#7f9aa6;text-align:center}
+.linkbtn{display:inline-block;margin-top:6px;padding:6px 12px;background:#00bcd4;color:#001018;border-radius:8px;text-decoration:none;font-weight:600;font-size:13px}
+.bar{display:flex;gap:8px;padding:10px 12px 16px;align-items:center}
+#txt{flex:1;background:#0b1622;border:1px solid #1d3b4a;color:#e0f7ff;border-radius:22px;padding:12px 16px;font-size:15px;outline:none}
+.round{width:48px;height:48px;border-radius:50%;border:none;font-size:20px;background:#00bcd4;color:#001018;flex-shrink:0}
+#micBtn.on{background:#ff4d6d}
+.panel{position:fixed;inset:0;background:#05070df7;z-index:10;overflow-y:auto;padding:22px}
+.box{max-width:520px;margin:auto}
+.panel h2{color:#5ff3ff;letter-spacing:4px;margin-bottom:8px}
+.panel h3{color:#9fe9ff;font-size:13px;letter-spacing:2px;margin:22px 0 4px;border-top:1px solid #13394b;padding-top:14px}
+.panel p{color:#8fb4c2;font-size:13px;margin-bottom:12px;line-height:1.5}
+.panel label{display:block;font-size:12px;color:#7fbfd3;margin:14px 0 6px;letter-spacing:1px}
+.panel input,.panel select{width:100%;background:#0b1622;border:1px solid #1d3b4a;color:#e0f7ff;border-radius:10px;padding:12px;font-size:15px}
+.panel input[type=range]{padding:0;accent-color:#00bcd4}
+.btn{width:100%;margin-top:16px;padding:14px;border:none;border-radius:12px;background:#00bcd4;color:#001018;font-weight:700;font-size:16px}
+.btn.alt{background:#13293a;color:#9fe9ff}
+.btn.red{background:#3a1320;color:#ff8fa3}
+a{color:#5ff3ff}
+.mem{display:flex;justify-content:space-between;gap:8px;background:#0b1622;border:1px solid #13394b;border-radius:10px;padding:8px 10px;margin-top:6px;font-size:13px}
+.mem button{background:none;border:none;color:#ff8fa3;font-size:16px}
+.small{font-size:11px;color:#5c8fa3;margin-top:6px}
 </style>
 </head>
 <body>
-<header>L E O</header>
-<div id="orb" onclick="toggleLeo()">TAP TO START</div>
-<div id="status">Offline</div>
-<div id="chat"></div>
-<div class="row">
-  <input id="txt" placeholder="Boss, yahan bhi likh sakte ho..." onkeydown="if(event.key==='Enter')sendText()">
-  <button onclick="sendText()">Send</button>
+<div id="app">
+  <header>
+    <span class="logo" id="logo">L E O</span>
+    <button class="iconbtn" id="setBtn">⚙</button>
+  </header>
+  <div id="status">SYSTEM IDLE</div>
+  <div id="ver">v4.1 • Gemini 3.5 • Fast AI Voice</div>
+  <div class="orbwrap"><div id="orb" class="off"></div></div>
+  <div id="hint"></div>
+  <div class="toggle"><span id="wakeLabel">"Hey Leo" Always Listen</span><label class="sw"><input type="checkbox" id="wakeSw"><span class="sl"></span></label></div>
+  <div id="chat"></div>
+  <div class="bar">
+    <input id="txt" placeholder="Type karo, Boss..." autocomplete="off">
+    <button class="round" id="sendBtn">➤</button>
+    <button class="round" id="micBtn">🎤</button>
+  </div>
 </div>
-<div class="row">
-  <button onclick="toggleSettings()" style="background:#1b2240;color:#cfefff">⚙ Settings</button>
-  <button onclick="talkOnce()" style="background:#7b2ff7;color:#fff">🎤 Bolo</button>
-</div>
-<div id="settings">
-  <label>Gemini API Key (sirf is phone mein save hogi):</label>
-  <input id="apikey" type="password" placeholder="AI Studio key paste karo">
-  <label>🎭 LEO ki Awaaz (Character):</label>
-  <select id="voiceChar">
-    <option value="tts:Leda">🌟 Natural — Leda (Young Woman)</option>
-    <option value="tts:Kore">🌟 Natural — Kore (Professional Woman)</option>
-    <option value="tts:Aoede">🌟 Natural — Aoede (Soft Woman)</option>
-    <option value="tts:Despina">🌟 Natural — Despina (Calm Woman)</option>
-    <option value="tts:Charon">🌟 Natural — Charon (Deep Professional Man)</option>
-    <option value="tts:Puck">🌟 Natural — Puck (Bright Upbeat Man)</option>
-    <option value="tts:Iapetus">🌟 Natural — Iapetus (Clear Man)</option>
-    <option value="tts:Orus">🌟 Natural — Orus (Firm Man)</option>
-    <option value="phone:auto">📱 Phone Voice — Auto (Offline, basic)</option>
+
+<div id="setup" class="panel hidden"><div class="box">
+  <h2>LEO SETUP</h2>
+  <p>Welcome, Boss. Bas ek cheez chahiye: aapki free Gemini API key.<br>Key yahan se banaiye: <a href="https://aistudio.google.com/apikey" target="_blank">aistudio.google.com/apikey</a></p>
+  <label>GEMINI API KEY</label><input id="keyIn" type="password" placeholder="AIza...">
+  <label>AAPKA NAAM (optional)</label><input id="nameIn" placeholder="Boss">
+  <button class="btn" id="setupSave">ACTIVATE</button>
+  <p style="margin-top:14px">🔒 Key sirf aapke phone mein save hogi.</p>
+</div></div>
+
+<div id="settings" class="panel hidden"><div class="box">
+  <h2>SETTINGS</h2>
+
+  <h3>👤 CHARACTER</h3>
+  <label>CHARACTER</label>
+  <select id="sGender"><option value="female">👩 Woman</option><option value="male">👨 Man</option></select>
+  <label>ASSISTANT KA NAAM (yahi wake word banega)</label>
+  <input id="sName" placeholder="LEO">
+  <p class="small">Example: LEO, JARVIS, NOVA. Wake word: "Hey [naam]"</p>
+
+  <h3>🎙️ VOICE</h3>
+  <label>VOICE ENGINE</label>
+  <select id="sEngine">
+    <option value="ai">🎙️ Realistic AI Voice (1-3 sec delay)</option>
+    <option value="phone">📱 Phone Voice (Turant, Unlimited)</option>
   </select>
-  <label>🔊 Voice Engine Mode:</label>
-  <select id="voiceMode">
-    <option value="auto">⚡ Auto — Natural, 5 sec mein nahi bani toh turant phone voice (recommended)</option>
-    <option value="natural">🌟 Natural only — jitna time lage, wait karegi</option>
-    <option value="fast">🚀 Fast — hamesha phone voice, turant bolti hai</option>
+  <label>AI VOICE</label><select id="sAiVoice"></select>
+  <label>AI VOICE KA MAX INTEZAAR</label>
+  <select id="sWait">
+    <option value="3">3 sec - Fast</option>
+    <option value="5">5 sec - Recommended</option>
+    <option value="8">8 sec</option>
+    <option value="20">20 sec - Hamesha AI voice</option>
   </select>
-  <label>📱 Phone Fallback Voice (offline ke liye):</label>
-  <select id="phoneVoice"><option value="">Auto (best available)</option></select>
-  <label>⚡ Speed: <span id="rateVal">1</span></label>
-  <input type="range" id="rate" min="0.6" max="1.4" step="0.05">
-  <label>🎚 Pitch: <span id="pitchVal">1.05</span></label>
-  <input type="range" id="pitch" min="0.6" max="1.6" step="0.05">
-  <button onclick="testVoice()" style="background:#7b2ff7;color:#fff">🔊 Awaaz Test Karo</button>
-  <p class="hint">⚡ Auto mode best hai: text turant dikhta hai, natural voice 5 sec mein ready ho toh woh sunayi degi, warna phone voice se turant bolegi. Slow internet par "Fast" mode choose karo. Tip: Phone voice behtar karne ke liye Play Store se "Google Speech Services" update karo.</p>
-  <label>🎤 Voice input language:</label>
-  <select id="lang">
-    <option value="en-IN">English / Hinglish</option>
-    <option value="hi-IN">Hindi</option>
+  <p class="small">Itne time mein AI voice ready nahi hui, toh turant phone voice bolegi.</p>
+  <button class="btn alt" id="testVoice">🔊 VOICE TEST</button>
+  <p class="small" id="voiceInfo"></p>
+  <label>PHONE VOICE - HINDI (backup)</label><select id="sVoiceHi"></select>
+  <label>PHONE VOICE - ENGLISH (backup)</label><select id="sVoiceEn"></select>
+  <label>PHONE VOICE SPEED</label><input id="sRate" type="range" min="0.7" max="1.4" step="0.05">
+  <label>PHONE VOICE PITCH</label><input id="sPitch" type="range" min="0.5" max="1.5" step="0.05">
+
+  <h3>🧠 BRAIN</h3>
+  <label>GEMINI API KEY</label><input id="sKey" type="password">
+  <label>AI MODEL</label>
+  <select id="sModel">
+    <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash Lite (Recommended)</option>
+    <option value="gemini-3.5-flash">Gemini 3.5 Flash</option>
+    <option value="gemini-flash-lite-latest">Flash Lite Latest</option>
+    <option value="gemini-flash-latest">Flash Latest</option>
   </select>
-  <button onclick="saveSettings()">Save</button>
-</div>
+  <p class="small" id="modelInfo"></p>
+  <label>MIC LANGUAGE</label>
+  <select id="sLang"><option value="hi-IN">Hindi + Hinglish</option><option value="en-IN">English (India)</option></select>
+  <label>"HEY" MODE MEIN SCREEN ON RAKHO</label>
+  <select id="sKeep"><option value="1">Haan</option><option value="0">Nahi</option></select>
+
+  <h3>💾 MEMORY</h3>
+  <div id="memList"></div>
+  <button class="btn" id="sSave">SAVE</button>
+  <button class="btn red" id="clearChat">CHAT HISTORY DELETE</button>
+  <button class="btn alt" id="sClose">CLOSE</button>
+</div></div>
 
 <script>
-const $ = id => document.getElementById(id);
-const MODELS = ['gemini-3.5-flash-lite', 'gemini-flash-latest', 'gemini-2.0-flash'];
-const TTS_MODELS = ['gemini-2.5-flash-preview-tts', 'gemini-2.5-pro-preview-tts'];
-const MALE_TTS = ['Charon', 'Puck', 'Iapetus', 'Orus'];
-const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-const WAKE_RE = /((hey|hi|hay|he|ok)\s+)?(\bleo\b|\blio\b|\bleon\b|\bliyo\b|लियो)/i;
-const APPS = {
-  youtube: 'https://m.youtube.com',
-  instagram: 'https://www.instagram.com',
-  whatsapp: 'https://web.whatsapp.com',
-  maps: 'https://maps.google.com',
-  spotify: 'https://open.spotify.com',
-  gmail: 'https://mail.google.com'
+const $=id=>document.getElementById(id);
+const API="https://generativelanguage.googleapis.com/v1beta/";
+const MODELS=["gemini-3.5-flash-lite","gemini-flash-lite-latest","gemini-3.5-flash","gemini-flash-latest"];
+const TTS_FALLBACK=["gemini-2.5-flash-preview-tts","gemini-2.5-flash-tts"];
+const AIV={
+  female:[["Kore","Kore - Confident"],["Leda","Leda - Youthful"],["Aoede","Aoede - Breezy"],["Zephyr","Zephyr - Bright"],["Sulafat","Sulafat - Warm"],["Despina","Despina - Smooth"],["Achernar","Achernar - Soft"],["Vindemiatrix","Vindemiatrix - Gentle"]],
+  male:[["Charon","Charon - Deep, Informative"],["Orus","Orus - Firm"],["Iapetus","Iapetus - Clear"],["Algenib","Algenib - Gravelly"],["Sadaltager","Sadaltager - Knowledgeable"],["Alnilam","Alnilam - Firm"],["Puck","Puck - Upbeat"],["Fenrir","Fenrir - Excitable"]]
 };
+const DEF={key:"",name:"",model:"gemini-3.5-flash-lite",lang:"hi-IN",vHi:"",vEn:"",rate:1,pitch:1.1,keep:"1",gender:"female",aname:"LEO",engine:"ai",aiVoice:"Kore",aiWait:"5"};
+let cfg=Object.assign({},DEF,JSON.parse(localStorage.getItem("leo3_cfg")||"{}"));
+let mem=JSON.parse(localStorage.getItem("leo3_mem")||"[]");
+let hist=JSON.parse(localStorage.getItem("leo3_hist")||"[]");
+const saveCfg=()=>localStorage.setItem("leo3_cfg",JSON.stringify(cfg));
+const saveMem=()=>localStorage.setItem("leo3_mem",JSON.stringify(mem));
+const saveHist=()=>{hist=hist.slice(-40);localStorage.setItem("leo3_hist",JSON.stringify(hist));};
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const G=(f,m)=>cfg.gender==="male"?m:f;
+const NAME=()=>(cfg.aname||"LEO").trim();
+let mode="off",speaking=false,voicePrep=false,thinking=false,wakeOn=false,idleTimer=null,wakeLock=null,netErr=false,lastModel="";
+let ttsList=null,ttsPromise=null,ttsBlockUntil=0,ttsWarned=false,lastTTS=localStorage.getItem("leo_tts")||"";
 
-const store = {
-  get(k, d) { try { const v = localStorage.getItem('leo_' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
-  set(k, v) { localStorage.setItem('leo_' + k, JSON.stringify(v)); }
-};
-
-let history = store.get('history', []);
-let memory = store.get('memory', []);
-let rec = null, running = false, speaking = false, awake = false, busy = false;
-let idleTimer = null, pending = null;
-let audioCtx = null, geminiSource = null;
-let speakSession = 0;
-
-function setStatus(t) { $('status').textContent = t; }
-
-function setOrb(state) {
-  const o = $('orb');
-  o.className = state;
-  const labels = { idle: 'TAP TO START', listening: 'LISTENING', speaking: 'SPEAKING', thinking: 'THINKING' };
-  o.textContent = labels[state] || 'TAP TO START';
+function applyIdentity(){
+  $("logo").textContent=NAME().toUpperCase().split("").join(" ");
+  document.title=NAME().toUpperCase();
+  $("wakeLabel").textContent='"Hey '+NAME()+'" Always Listen';
+  refresh();
+}
+function refresh(){
+  let cls=mode,st,h;
+  if(thinking){cls="thinking";st="PROCESSING";h="Soch "+G("rahi","raha")+" hoon...";}
+  else if(speaking&&voicePrep){cls="thinking";st="VOICE LOADING";h="Awaaz taiyaar ho rahi hai...";}
+  else if(speaking){cls="speaking";st="SPEAKING";h="Bol "+G("rahi","raha")+" hoon... (rokne ke liye orb dabao)";}
+  else if(mode==="active"){cls="listening";st="LISTENING";h="Boliye, Boss...";}
+  else if(mode==="standby"){st="STANDBY";h='"Hey '+NAME()+'" boliye';}
+  else{st="SYSTEM IDLE";h='Mic dabao ya "Hey '+NAME()+'" mode ON karo';}
+  $("orb").className=cls+(cfg.gender==="male"?" male":"");
+  $("status").textContent=st;$("hint").textContent=h;
+  $("micBtn").classList.toggle("on",mode==="active");
+}
+function setMode(m){mode=m;refresh();}
+function addMsg(who,text,link){
+  const d=document.createElement("div");d.className="msg "+who;d.textContent=text;
+  if(link){const a=document.createElement("a");a.className="linkbtn";a.href=link;a.target="_blank";a.rel="noopener";a.textContent="↗ Open";d.appendChild(document.createElement("br"));d.appendChild(a);}
+  $("chat").appendChild(d);$("chat").scrollTop=$("chat").scrollHeight;
 }
 
-function addMsg(role, text) {
-  const d = document.createElement('div');
-  d.className = 'm ' + (role === 'user' ? 'u' : 'l');
-  d.textContent = text;
-  $('chat').appendChild(d);
-  $('chat').scrollTop = 1e9;
+/* LISTENING */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let rec=null;
+const wantListen=()=>(mode==="active"||mode==="standby")&&!speaking&&!thinking;
+function startRec(){
+  if(!SR||rec||!wantListen())return;
+  const r=new SR();rec=r;
+  r.lang=cfg.lang;r.continuous=true;r.interimResults=false;r.maxAlternatives=1;
+  r.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){if(e.results[i].isFinal){const t=e.results[i][0].transcript.trim();if(t)heard(t);}}};
+  r.onerror=e=>{
+    netErr=(e.error==="network");
+    if(e.error==="not-allowed"||e.error==="service-not-allowed"){
+      addMsg("sys","⚠️ Mic permission nahi mili. Chrome → Site settings → Microphone → Allow");
+      wakeOn=false;$("wakeSw").checked=false;setMode("off");
+    }
+  };
+  r.onend=()=>{if(rec===r){rec=null;if(wantListen())setTimeout(startRec,netErr?2500:250);}};
+  try{r.start();}catch(e){rec=null;}
+}
+function stopRec(){const r=rec;rec=null;if(r){try{r.abort();}catch(e){}}}
+function wakeRe(){
+  const n=NAME().toLowerCase();
+  const alts=[n.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")];
+  if(n==="leo")alts.push("lio","liyo","leyo","लियो","लिओ","लीयो","लीओ");
+  if(n==="jarvis")alts.push("jarvish","jervis","जार्विस","जारविस","जर्विस");
+  if(n==="nova")alts.push("नोवा");
+  return new RegExp("(?:hey|hi|hay|ok|okay|हे|है|हाय|ओके)?\\s*(?:"+alts.join("|")+")","i");
+}
+function heard(t){
+  if(mode==="standby"){const m=t.match(wakeRe());if(!m)return;const rest=t.slice(m.index+m[0].length).replace(/^[\s,.!?।]+/,"");activate(rest);return;}
+  if(mode==="active"){resetIdle();processText(t);}
+}
+function activate(rest){
+  setMode("active");resetIdle();
+  if(rest&&rest.length>1)processText(rest);
+  else speak(pick(["Yes, Boss?","जी बॉस, बोलिए।","I'm listening, Boss."]),"warm and attentive");
+}
+function resetIdle(){clearTimeout(idleTimer);if(mode==="active")idleTimer=setTimeout(()=>{if(mode==="active"&&!speaking&&!thinking)goIdle();else resetIdle();},60000);}
+function goIdle(){clearTimeout(idleTimer);stopRec();setMode(wakeOn?"standby":"off");startRec();}
+
+/* BRAIN */
+const END=/(that'?s all|thats all|bas karo|so jao|go to sleep|बस करो|दैट्स ऑल|सो जाओ)/i;
+const OFF=/(go offline|offline ho jao|ऑफलाइन हो जाओ|गो ऑफलाइन)/i;
+async function battery(){try{if(navigator.getBattery){const b=await navigator.getBattery();return Math.round(b.level*100)+"%"+(b.charging?" (charging)":"");}}catch(e){}return "unknown";}
+async function sysPrompt(){
+  const now=new Date().toLocaleString("en-IN",{dateStyle:"full",timeStyle:"short"});
+  const memText=mem.length?mem.map(m=>"- "+m).join("\n"):"(nothing saved yet)";
+  const persona=cfg.gender==="male"
+    ?'a calm, sophisticated, confident young Indian professional man, very much in the style of JARVIS: loyal, composed, dry wit, occasionally gently sarcastic, always respectful. In Hindi ALWAYS use masculine grammar for yourself (main kar raha hoon, samajh gaya, karunga).'
+    :'a confident, intelligent, warm 20-year-old Indian professional woman. Inspired by JARVIS: loyal, calm, witty, occasionally gently sarcastic, always respectful. In Hindi ALWAYS use feminine grammar for yourself (main kar rahi hoon, samajh gayi, karungi).';
+  return `You are ${NAME()}, the personal AI assistant of your owner, whom you call "Boss"${cfg.name?" (his real name is "+cfg.name+")":""}.
+PERSONA: ${persona}
+LANGUAGE: Always reply in the same language and script the Boss used. Hindi in Devanagari -> Devanagari Hindi. English -> English. Hinglish in Roman letters -> Hinglish in Roman letters.
+STYLE: Replies are spoken aloud by a voice engine. Keep everyday replies to 1-3 short natural sentences. Longer only when he asks for explanation. Keep the first sentence short. No markdown, no bullet points, no asterisks, no emojis. Do not say "Boss" in every sentence. Sound like a real person talking, not a robot.
+HONESTY: If the Boss is wrong or about to make a bad decision, politely but clearly stop him and correct him with the reason. Never blindly agree. Never invent facts.
+EMOTION: Notice his mood. Supportive when sad or stressed, playful when casual, serious when it matters.
+NOTE: His words come from speech recognition and may be slightly misheard.
+CONTEXT: Date and time: ${now}. Phone battery: ${await battery()}.
+SAVED MEMORY ABOUT BOSS:
+${memText}
+TOOLS:
+0. ALWAYS begin your reply with [[TONE: 1-3 words describing how to speak it]], for example warm, cheerful, caring, serious, playful sarcastic, excited, calm, soft.
+1. If the Boss shares a lasting personal fact or asks you to remember something, add at the very end: [[MEM: short fact in English]]
+2. If he asks to open, play, search, navigate, call or message, add at the very end exactly ONE tag [[OPEN: url]] using:
+YouTube: https://www.youtube.com/results?search_query=QUERY
+Google: https://www.google.com/search?q=QUERY
+Maps: https://www.google.com/maps/dir/?api=1&destination=PLACE
+WhatsApp: https://wa.me/?text=MESSAGE (or https://wa.me/91NUMBER?text=MESSAGE if number given)
+Call: tel:NUMBER (only if number given)
+Instagram: https://www.instagram.com/
+Spotify: https://open.spotify.com/search/QUERY
+URL-encode QUERY. Then confirm briefly.
+3. In this version you cannot control flashlight, volume, wifi, brightness or read notifications. If asked, honestly say it will come in the native version.
+Never claim to be human.`;
+}
+const ver=n=>parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/)||[0,0])[1])||0;
+async function fetchModelNames(){
+  const r=await fetch(API+"models?pageSize=1000&key="+encodeURIComponent(cfg.key));
+  const d=await r.json();return (d.models||[]).map(m=>({n:m.name.replace(/^models\//,""),g:m.supportedGenerationMethods||[]}));
+}
+async function liveModels(){
+  try{return (await fetchModelNames()).filter(m=>m.g.includes("generateContent")).map(m=>m.n)
+    .filter(n=>/^gemini-/.test(n)&&/flash/.test(n)&&!/tts|image|embed|live|audio|native|2\.0|2\.5-flash$/.test(n))
+    .sort((a,b)=>ver(b)-ver(a));}catch(e){return [];}
+}
+async function callModel(m,sys,contents){
+  const body={system_instruction:{parts:[{text:sys}]},contents,generationConfig:{temperature:0.85}};
+  let r;
+  try{r=await fetch(API+"models/"+m+":generateContent?key="+encodeURIComponent(cfg.key),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});}
+  catch(e){throw new Error("Internet connection check kijiye, Boss.");}
+  const d=await r.json().catch(()=>({}));
+  if(r.ok){
+    const out=((d.candidates&&d.candidates[0]&&d.candidates[0].content&&d.candidates[0].content.parts)||[]).filter(p=>!p.thought).map(p=>p.text||"").join("").trim();
+    return {ok:!!out,out,msg:"Empty reply"};
+  }
+  const msg=(d.error&&d.error.message)||("HTTP "+r.status);
+  if(/API key not valid|API_KEY_INVALID/i.test(msg))throw new Error("API key galat hai. ⚙ Settings mein sahi key daaliye.");
+  return {ok:false,msg};
+}
+async function ask(t){
+  const contents=hist.slice(-14).concat([{role:"user",parts:[{text:t}]}]);
+  const sys=await sysPrompt();
+  let order=[...new Set([cfg.model].concat(MODELS))],err="",tried=new Set();
+  for(let round=0;round<2;round++){
+    for(const m of order){
+      if(tried.has(m))continue;tried.add(m);
+      const res=await callModel(m,sys,contents);
+      if(res.ok){lastModel=m;hist.push({role:"user",parts:[{text:t}]},{role:"model",parts:[{text:res.out}]});saveHist();return res.out;}
+      err=res.msg;
+    }
+    order=(await liveModels()).slice(0,4);
+  }
+  if(/quota|exhausted|rate/i.test(err))throw new Error("Free limit abhi khatam ho gayi. Thodi der baad try kijiye.");
+  throw new Error(err||"Koi AI model available nahi mila.");
+}
+function offline(t){
+  const n=new Date();
+  if(/time|samay|baje|टाइम|समय|बजे/i.test(t))return "Abhi "+n.toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit"})+" ho rahe hain, Boss.";
+  if(/date|tareekh|तारीख/i.test(t))return "Aaj "+n.toLocaleDateString("en-IN",{weekday:"long",day:"numeric",month:"long"})+" hai, Boss.";
+  return "Boss, internet connected nahi hai. Abhi main sirf time aur date bata "+G("sakti","sakta")+" hoon.";
+}
+function tryOpen(link){if(/^(tel|sms|mailto):/i.test(link)){location.href=link;return;}try{window.open(link,"_blank");}catch(e){}}
+async function processText(t){
+  if(thinking)return;
+  addMsg("user",t);
+  if(OFF.test(t)){wakeOn=false;$("wakeSw").checked=false;releaseWake();stopRec();setMode("off");await speak("Going offline, Boss.","calm");return;}
+  if(END.test(t)&&t.length<30){await speak(pick(["Theek hai Boss, main yahin hoon.","Alright, Boss. Call me when you need me."]),"warm");goIdle();return;}
+  if(!cfg.key){addMsg("sys","API key missing hai. ⚙ Settings mein daaliye.");return;}
+  if(!navigator.onLine){const r=offline(t);addMsg("leo",r);await speak(r);return;}
+  thinking=true;stopRec();refresh();
+  let reply=null;
+  try{reply=await ask(t);}catch(e){addMsg("sys","⚠️ "+e.message);}
+  thinking=false;refresh();
+  if(reply===null){afterSpeak();return;}
+  let link=null,tone="";const mems=[];
+  const clean=reply
+    .replace(/\[\[\s*TONE\s*:\s*([\s\S]*?)\]\]/gi,(_,x)=>{if(!tone)tone=x.trim().slice(0,40);return "";})
+    .replace(/\[\[\s*MEM\s*:\s*([\s\S]*?)\]\]/gi,(_,f)=>{mems.push(f.trim());return "";})
+    .replace(/\[\[\s*OPEN\s*:\s*([\s\S]*?)\]\]/gi,(_,u)=>{u=u.trim();if(!link&&/^(https:\/\/|tel:|sms:|mailto:)/i.test(u))link=u;return "";})
+    .trim();
+  mems.forEach(f=>{if(f&&!mem.includes(f))mem.push(f);});
+  if(mems.length){mem=mem.slice(-60);saveMem();}
+  addMsg("leo",clean||"Done, Boss.",link);
+  if(mems.length)addMsg("sys","🧠 Yaad rakh liya: "+mems.join(", "));
+  await speak(clean,tone);
+  if(link)tryOpen(link);
 }
 
-function resetIdle() {
-  clearTimeout(idleTimer);
-  if (!awake) return;
-  idleTimer = setTimeout(() => {
-    awake = false;
-    setStatus('Standby — "Hey Leo" bolo');
-  }, 60000);
+/* ===== FAST REALISTIC AI VOICE ===== */
+let actx=null,curSrc=null;
+function getCtx(){
+  if(!actx){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;actx=new AC();}
+  if(actx.state==="suspended")actx.resume();
+  return actx;
+}
+document.addEventListener("pointerdown",()=>{try{getCtx();}catch(e){}});
+function ttsModels(){
+  if(ttsList)return Promise.resolve(ttsList);
+  if(lastTTS){ttsList=[...new Set([lastTTS].concat(TTS_FALLBACK))];return Promise.resolve(ttsList);}
+  if(!ttsPromise)ttsPromise=(async()=>{
+    let list=[];
+    try{list=(await fetchModelNames()).map(m=>m.n).filter(n=>/tts/.test(n)&&/flash/.test(n)).sort((a,b)=>ver(b)-ver(a));}catch(e){}
+    ttsList=[...new Set(list.concat(TTS_FALLBACK))];ttsPromise=null;return ttsList;
+  })();
+  return ttsPromise;
+}
+async function fetchTTS(text,tone){
+  const who=cfg.gender==="male"?"a calm, confident young Indian man":"a warm, confident young Indian woman";
+  const prompt="Speak naturally as "+who+", in a "+(tone||"warm, natural")+" tone: "+text;
+  const models=await ttsModels();let err="";
+  for(const m of models.slice(0,3)){
+    const body={contents:[{parts:[{text:prompt}]}],generationConfig:{responseModalities:["AUDIO"],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:cfg.aiVoice}}}}};
+    let r;
+    try{r=await fetch(API+"models/"+m+":generateContent?key="+encodeURIComponent(cfg.key),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});}
+    catch(e){throw new Error("Internet slow hai");}
+    const d=await r.json().catch(()=>({}));
+    if(r.ok){
+      const parts=(d.candidates&&d.candidates[0]&&d.candidates[0].content&&d.candidates[0].content.parts)||[];
+      const p=parts.find(x=>x.inlineData&&x.inlineData.data);
+      if(p){
+        if(lastTTS!==m){lastTTS=m;localStorage.setItem("leo_tts",m);}
+        ttsList=[m].concat(ttsList.filter(x=>x!==m));
+        return {data:p.inlineData.data,mime:p.inlineData.mimeType||""};
+      }
+      err="No audio";continue;
+    }
+    err=(d.error&&d.error.message)||("HTTP "+r.status);
+    if(/quota|exhausted|rate/i.test(err)){ttsBlockUntil=Date.now()+10*60000;throw new Error("AI voice ki free limit abhi khatam");}
+  }
+  lastTTS="";localStorage.removeItem("leo_tts");ttsList=null;
+  throw new Error(err||"AI voice model nahi mila");
+}
+async function toBuffer(a){
+  const ctx=getCtx();if(!ctx)throw new Error("Audio not supported");
+  const bin=atob(a.data);const len=bin.length;const buf=new ArrayBuffer(len);const u8=new Uint8Array(buf);
+  for(let i=0;i<len;i++)u8[i]=bin.charCodeAt(i);
+  if(/wav|mp3|mpeg|ogg|webm/i.test(a.mime))return await ctx.decodeAudioData(buf);
+  const rate=parseInt((a.mime.match(/rate=(\d+)/)||[0,"24000"])[1],10)||24000;
+  const i16=new Int16Array(buf,0,Math.floor(len/2));
+  const ab=ctx.createBuffer(1,i16.length,rate);const ch=ab.getChannelData(0);
+  for(let i=0;i<i16.length;i++)ch[i]=i16[i]/32768;
+  return ab;
+}
+function playBuf(ab){
+  return new Promise(res=>{
+    const ctx=getCtx();const src=ctx.createBufferSource();src.buffer=ab;src.connect(ctx.destination);
+    curSrc=src;src.onended=()=>{if(curSrc===src)curSrc=null;res();};src.start();
+  });
+}
+function withTimeout(p,ms){
+  return new Promise((res,rej)=>{
+    const t=setTimeout(()=>rej(new Error("slow")),ms);
+    p.then(v=>{clearTimeout(t);res(v);},e=>{clearTimeout(t);rej(e);});
+  });
+}
+function aiChunks(t){
+  if(t.length<=90)return [t];
+  const s=t.match(/[^.!?।\n]+[.!?।]*\s*/g)||[t];
+  let first="",i=0;
+  while(i<s.length&&first.length<25)first+=s[i++];
+  const r=s.slice(i);
+  const rest=r.join("").trim();
+  if(!rest)return [first.trim()];
+  if(rest.length>450&&r.length>1){const h=Math.ceil(r.length/2);return [first.trim(),r.slice(0,h).join("").trim(),r.slice(h).join("").trim()].filter(Boolean);}
+  return [first.trim(),rest];
 }
 
-function currentVoiceName() {
-  const c = store.get('voiceChar', 'tts:Leda');
-  return c.startsWith('tts:') ? c.slice(4) : null;
+/* ===== PHONE VOICE (backup) ===== */
+let voices=[];
+function loadVoices(){voices=speechSynthesis.getVoices();fillVoices();}
+if("speechSynthesis" in window){loadVoices();speechSynthesis.onvoiceschanged=loadVoices;}
+const norm=v=>v.lang.replace("_","-").toLowerCase();
+function voiceFor(lang){
+  const name=lang==="hi-IN"?cfg.vHi:cfg.vEn;
+  if(name){const v=voices.find(v=>v.name===name);if(v)return v;}
+  let c=voices.filter(v=>norm(v)===lang.toLowerCase());
+  if(!c.length)c=voices.filter(v=>norm(v).startsWith(lang.slice(0,2)));
+  const re=cfg.gender==="male"?/\bmale\b|madhur|prabhat|hemant|ravi|kunal/i:/female|woman|heera|swara|kalpana|neerja|aditi|raveena|veena|lekha/i;
+  const natural=c.filter(v=>/natural|online|neural/i.test(v.name));
+  return natural.find(v=>re.test(v.name))||c.find(v=>re.test(v.name))||natural[0]||c[0]||null;
 }
-
-function isMalePersona() {
-  const vn = currentVoiceName();
-  if (vn) return MALE_TTS.includes(vn);
-  return /male|man\b|arun|rishi/i.test(store.get('phoneVoice', '') || '');
+function splitText(t){
+  const parts=t.match(/[^.!?।\n]+[.!?।]*\s*/g)||[t];const out=[];let cur="";
+  for(const p of parts){if((cur+p).length>180&&cur){out.push(cur);cur=p;}else cur+=p;}
+  if(cur.trim())out.push(cur);return out;
 }
-
-function pickVoice(code) {
-  const list = speechSynthesis.getVoices().filter(v => v.lang.toLowerCase().startsWith(code));
-  const male = isMalePersona();
-  const re = male ? /male|man\b|arun|rishi|kunal/i : /female|woman|neerja|kalpana|swara|lekha|asha|google/i;
-  return list.find(v => re.test(v.name)) || list[0] || null;
-}
-
-function getCtx() {
-  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-  if (audioCtx.state === 'suspended') audioCtx.resume();
-  return audioCtx;
-}
-
-function stopGeminiAudio() {
-  try { geminiSource && geminiSource.stop(); } catch (e) {}
-  geminiSource = null;
-}
-
-function playPcm(b64, mime) {
-  return new Promise((resolve, reject) => {
-    try {
-      const bin = atob(b64);
-      const len = bin.length;
-      const bytes = new Uint8Array(len);
-      for (let i = 0; i < len; i++) bytes[i] = bin.charCodeAt(i);
-      const m = (mime || '').match(/rate=(\d+)/);
-      const rate = m ? parseInt(m[1]) : 24000;
-      const ctx = getCtx();
-      const buf = ctx.createBuffer(1, Math.floor(len / 2), rate);
-      const ch = buf.getChannelData(0);
-      const dv = new DataView(bytes.buffer);
-      for (let i = 0; i < len / 2; i++) ch[i] = dv.getInt16(i * 2, true) / 32768;
-      const src = ctx.createBufferSource();
-      src.buffer = buf;
-      src.connect(ctx.destination);
-      geminiSource = src;
-      src.onended = () => { geminiSource = null; resolve(); };
-      src.start();
-    } catch (e) { reject(e); }
+function phoneSpeak(t,my){
+  return new Promise(resolve=>{
+    if(!("speechSynthesis" in window)){resolve();return;}
+    speechSynthesis.cancel();
+    const chunks=splitText(t);let i=0;
+    const next=()=>{
+      if(my!==speakToken||i>=chunks.length){resolve();return;}
+      const c=chunks[i++];const u=new SpeechSynthesisUtterance(c);
+      const lang=/[\u0900-\u097F]/.test(c)?"hi-IN":"en-IN";
+      u.lang=lang;const v=voiceFor(lang);if(v)u.voice=v;
+      u.rate=+cfg.rate;u.pitch=+cfg.pitch;
+      let fired=false;const go=()=>{if(fired)return;fired=true;clearTimeout(tm);next();};
+      const tm=setTimeout(go,c.length*150+4000);
+      u.onend=go;u.onerror=go;speechSynthesis.speak(u);
+    };
+    next();
   });
 }
 
-async function synthGemini(text, voiceName) {
-  const key = store.get('key', '');
-  const male = MALE_TTS.includes(voiceName);
-  const style = male
-    ? 'a calm, confident professional Indian man, warm and natural'
-    : 'a warm, youthful, confident professional Indian woman, natural and expressive';
-  const prompt = `Speak as ${style}, conversational pace: ${text}`;
-  let lastErr = null;
-  for (const model of TTS_MODELS) {
-    try {
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: {
-            responseModalities: ['AUDIO'],
-            speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voiceName } } }
-          }
-        })
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error?.message || 'HTTP ' + res.status);
+/* ===== SPEAK ===== */
+let speakToken=0;
+async function speak(text,tone){
+  const t=(text||"").replace(/https?:\/\/\S+/g,"").replace(/[*#_`~>\[\]]/g,"").replace(/\s+/g," ").trim();
+  if(!t)return;
+  const my=++speakToken;speaking=true;voicePrep=false;stopRec();
+  try{speechSynthesis.cancel();}catch(e){}
+  if(curSrc){try{curSrc.stop();}catch(e){}curSrc=null;}
+  const useAI=cfg.engine==="ai"&&cfg.key&&navigator.onLine&&Date.now()>ttsBlockUntil&&t.length<=1500;
+  if(useAI){
+    getCtx();voicePrep=true;refresh();
+    const parts=aiChunks(t);
+    const wait=(+cfg.aiWait||5)*1000;
+    const jobs=parts.map((p,idx)=>{
+      const pr=withTimeout(fetchTTS(p,tone).then(toBuffer),idx===0?wait:wait+15000);
+      pr.catch(()=>{});return pr;
+    });
+    for(let i=0;i<parts.length;i++){
+      let ab;
+      try{ab=await jobs[i];}
+      catch(e){
+        if(my!==speakToken)return;
+        voicePrep=false;refresh();
+        if(!ttsWarned){ttsWarned=true;addMsg("sys","ℹ️ "+(e.message==="slow"?"AI voice slow thi":e.message)+", isliye phone voice use hui.");}
+        await phoneSpeak(parts.slice(i).join(" "),my);
+        break;
+      }
+      if(my!==speakToken)return;
+      voicePrep=false;refresh();
+      await playBuf(ab);
+      if(my!==speakToken)return;
+    }
+  }else{refresh();await phoneSpeak(t,my);}
+  if(my===speakToken){speaking=false;voicePrep=false;refresh();afterSpeak();}
+}
+function stopSpeak(){
+  speakToken++;try{speechSynthesis.cancel();}catch(e){}
+  if(curSrc){try{curSrc.stop();}catch(e){}curSrc=null;}
+  voicePrep=false;
+  if(speaking){speaking=false;refresh();afterSpeak();}
+}
+function afterSpeak(){if(thinking)return;if(mode==="active")resetIdle();startRec();}
+
+/* SCREEN AWAKE */
+async function holdWake(){if(cfg.keep!=="1")return;try{wakeLock=await navigator.wakeLock.request("screen");}catch(e){}}
+function releaseWake(){try{if(wakeLock)wakeLock.release();}catch(e){}wakeLock=null;}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){if(wakeOn)holdWake();startRec();}});
+
+/* BUTTONS */
+$("micBtn").onclick=()=>{if(speaking){stopSpeak();return;}if(mode==="active")goIdle();else activate("");};
+$("orb").onclick=()=>{if(speaking)stopSpeak();else $("micBtn").onclick();};
+function sendTxt(){const t=$("txt").value.trim();if(!t)return;$("txt").value="";getCtx();resetIdle();processText(t);}
+$("sendBtn").onclick=sendTxt;
+$("txt").addEventListener("keydown",e=>{if(e.key==="Enter")sendTxt();});
+$("wakeSw").onchange=e=>{
+  wakeOn=e.target.checked;
+  if(wakeOn){if(mode==="off")setMode("standby");startRec();holdWake();addMsg("sys",'"Hey '+NAME()+'" mode ON. App khuli rakhiye.');}
+  else{releaseWake();if(mode==="standby"){stopRec();setMode("off");}}
+};
+
+/* SETUP & SETTINGS */
+function greet(){const h=new Date().getHours();return h<12?"Good morning":h<17?"Good afternoon":"Good evening";}
+$("setupSave").onclick=()=>{
+  const k=$("keyIn").value.trim();
+  if(k.length<20){alert("Sahi API key paste kijiye, Boss.");return;}
+  cfg.key=k;cfg.name=$("nameIn").value.trim();saveCfg();ttsList=null;
+  $("setup").classList.add("hidden");
+  const g=greet()+", Boss. Main "+NAME()+" hoon, aapka personal assistant. All systems online.";
+  addMsg("leo",g);speak(g,"warm and confident");
+};
+function fillAiVoices(gender,cur){
+  const s=$("sAiVoice");s.innerHTML="";
+  AIV[gender].forEach(([v,l])=>{const o=document.createElement("option");o.value=v;o.textContent=l;s.appendChild(o);});
+  s.value=AIV[gender].some(x=>x[0]===cur)?cur:AIV[gender][0][0];
+}
+function fillVoices(){
+  [["sVoiceHi","hi",cfg.vHi],["sVoiceEn","en",cfg.vEn]].forEach(([id,pre,cur])=>{
+    const s=$(id);if(!s)return;s.innerHTML="";
+    const o=document.createElement("option");o.value="";o.textContent="Auto (best available)";s.appendChild(o);
+    let list=voices.filter(v=>norm(v).startsWith(pre));if(!list.length)list=voices;
+    list.forEach(v=>{const x=document.createElement("option");x.value=v.name;x.textContent=v.name+" ("+v.lang+")";s.appendChild(x);});
+    s.value=cur||"";
+  });
+}
+$("sGender").onchange=e=>{
+  const g=e.target.value;
+  fillAiVoices(g,g==="male"?"Charon":"Kore");
+  const n=$("sName").value.trim().toUpperCase();
+  if(g==="male"&&(n==="LEO"||n===""))$("sName").value="JARVIS";
+  if(g==="female"&&(n==="JARVIS"||n===""))$("sName").value="LEO";
+  $("sPitch").value=g==="male"?0.85:1.1;
+};
+function renderMem(){
+  const box=$("memList");box.innerHTML="";
+  if(!mem.length){box.innerHTML='<p>Abhi kuch yaad nahi hai. Boliye: "yaad rakhna mera birthday 5 May hai."</p>';return;}
+  mem.forEach((m,i)=>{const d=document.createElement("div");d.className="mem";const s=document.createElement("span");s.textContent=m;const b=document.createElement("button");b.textContent="✕";b.onclick=()=>{mem.splice(i,1);saveMem();renderMem();};d.append(s,b);box.appendChild(d);});
+}
+$("setBtn").onclick=()=>{
+  $("sKey").value=cfg.key;$("sModel").value=cfg.model;$("sLang").value=cfg.lang;
+  $("sRate").value=cfg.rate;$("sPitch").value=cfg.pitch;$("sKeep").value=cfg.keep;
+  $("sGender").value=cfg.gender;$("sName").value=cfg.aname;$("sEngine").value=cfg.engine;$("sWait").value=cfg.aiWait;
+  fillAiVoices(cfg.gender,cfg.aiVoice);
+  $("modelInfo").textContent=lastModel?"Brain: "+lastModel:"";
+  $("voiceInfo").textContent=lastTTS?"AI voice model: "+lastTTS:"";
+  fillVoices();renderMem();$("settings").classList.remove("hidden");
+};
+function readSettings(){
+  const nk=$("sKey").value.trim();if(nk!==cfg.key){ttsList=null;lastTTS="";localStorage.removeItem("leo_tts");}
+  cfg.key=nk;cfg.model=$("sModel").value;cfg.lang=$("sLang").value;
+  cfg.vHi=$("sVoiceHi").value;cfg.vEn=$("sVoiceEn").value;
+  cfg.rate=+$("sRate").value;cfg.pitch=+$("sPitch").value;cfg.keep=$("sKeep").value;
+  cfg.gender=$("sGender").value;cfg.aname=$("sName").value.trim()||(cfg.gender==="male"?"JARVIS":"LEO");
+  cfg.engine=$("sEngine").value;cfg.aiVoice=$("sAiVoice").value;cfg.aiWait=$("sWait").value;
+  ttsBlockUntil=0;ttsWarned=false;
+}
+$("testVoice").onclick=()=>{
+  readSettings();getCtx();const t0=Date.now();
+  speak("Hello Boss, main "+NAME()+" hoon. नमस्ते बॉस, आज आपके लिए क्या कर "+G("सकती","सकता")+" हूँ?","warm, cheerful and confident").then(()=>{$("voiceInfo").textContent=(cfg.engine==="ai"&&lastTTS?"AI voice model: "+lastTTS:"Phone voice")+" | Total: "+((Date.now()-t0)/1000).toFixed(1)+" sec";});
+};
+$("sSave").onclick=()=>{
+  readSettings();saveCfg();hist=[];saveHist();applyIdentity();stopRec();startRec();
+  $("settings").classList.add("hidden");addMsg("sys","✅ Settings saved. Character: "+NAME()+" ("+G("Woman","Man")+")");
+};
+$("sClose").onclick=()=>$("settings").classList.add("hidden");
+$("clearChat").onclick=()=>{if(!confirm("Chat history delete karein?"))return;hist=[];saveHist();$("chat").innerHTML="";addMsg("sys","Chat history delete ho gayi.");};
+
+/* START */
+applyIdentity();
+if(!cfg.key)$("setup").classList.remove("hidden");
+else{addMsg("leo",greet()+', Boss. All systems online. Mic dabaiye ya "Hey '+NAME()+'" mode ON kijiye.');if(cfg.engine==="ai")ttsModels();}
+if(!SR)addMsg("sys","⚠️ Is browser mein voice input nahi hai. Google Chrome use kijiye.");
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script>
+</body>
+</html>
