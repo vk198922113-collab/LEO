@@ -297,7 +297,7 @@ async function callModel(model, key) {
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: systemPrompt() }] },
       contents: history,
-      generationConfig: { temperature: 0.8, maxOutputTokens: 1024, thinkingConfig: { thinkingBudget: 0 } }
+      generationConfig: { temperature: 0.8, maxOutputTokens: 1024 }
     })
   });
   const data = await res.json();
